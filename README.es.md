@@ -1,3 +1,15 @@
+## Battery Hub con indicador flotante para juegos
+
+En plena partida, mi mando de Xbox se quedaba sin pilas antes de que pudiera reaccionar al aviso. Tenía que buscar un cable USB o cambiar las pilas a toda prisa. Quería poder ver la batería de un vistazo y decidir si podía terminar la partida.
+
+Este fork de [Battery Hub](https://github.com/battery-hub/battery-hub) añade un indicador que deja pasar los clics al juego. Muestra solo los dispositivos activos que elijas y recuerda tu selección al reconectarlos. Puedes pegarlo a cualquier esquina y hacer que se vuelva más visible cuando quede poca batería.
+
+En **Configuración → Indicador flotante**, activa **Mostrar dispositivos conectados**. Usa **Ctrl + Alt + B** para mostrarlo u ocultarlo. Para jugar, recomendamos el modo sin bordes. El símbolo **≈** indica que XInput comunica un nivel aproximado.
+
+[Ejecutar este fork desde el código fuente](CONTRIBUTING.md#development) · Los botones de descarga de abajo corresponden al proyecto original.
+
+---
+
 <div align="center">
 
 <img src=".github/readme/banner-es.jpg" width="100%" alt="Battery Hub: El nivel de batería de todos tus ratones, teclados, auriculares y mandos inalámbricos, en un solo lugar en Windows." />

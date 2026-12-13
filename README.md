@@ -1,3 +1,15 @@
+## Battery Hub with an in-game battery overlay
+
+My Xbox controller would die mid-match, leaving me scrambling for fresh batteries or a USB cable. A brief alert was easy to miss. I wanted to glance at the battery level and decide whether I could finish the match.
+
+This fork of [Battery Hub](https://github.com/battery-hub/battery-hub) adds a click-through overlay that shows only the active devices you choose. It remembers your choices across reconnects, snaps to any corner and can become fully opaque when a battery runs low.
+
+Enable **Settings → Battery overlay → Show connected devices**. Press **Ctrl + Alt + B** to toggle visibility. Borderless mode works best for games. **≈** marks an approximate XInput battery level.
+
+[Resumen en español](README.es.md) · [Run this fork from source](CONTRIBUTING.md#development) · The download buttons below point to the original project.
+
+---
+
 <div align="center">
 
 <img src=".github/readme/banner-en.jpg" width="100%" alt="Battery Hub: Battery levels for all your wireless mice, keyboards, headsets and controllers, in one place on Windows." />

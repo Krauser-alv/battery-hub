@@ -39,10 +39,24 @@ function boundsFor(area, point, count, layout = layoutFor(area, count, {})) {
   const right = area.x + area.width - width;
   const bottom = area.y + area.height - height;
   return {
-    x: Math.max(area.x, Math.min(right, point?.x ?? right - 16)),
-    y: Math.max(area.y, Math.min(bottom, point?.y ?? area.y + 16)),
+    x: point?.right ? right : point?.left ? area.x : Math.max(area.x, Math.min(right, point?.x ?? right - 16)),
+    y: point?.bottom ? bottom : point?.top ? area.y : Math.max(area.y, Math.min(bottom, point?.y ?? area.y + 16)),
     width, height,
   };
 }
 
-module.exports = { rowsFor, boundsFor, layoutFor, opacityFor };
+// Pointer coordinates and display work areas are both in device-independent pixels.
+// Remember the edge so a changing device count grows inward from that edge.
+function dragPosition(area, cursor, offset, width, height) {
+  const snap = 8;
+  const point = { x: Math.round(cursor.x - offset.x), y: Math.round(cursor.y - offset.y) };
+  const right = area.x + area.width - width;
+  const bottom = area.y + area.height - height;
+  if (point.x <= area.x + snap) { point.x = area.x; point.left = true; }
+  else if (point.x >= right - snap) { point.x = right; point.right = true; }
+  if (point.y <= area.y + snap) { point.y = area.y; point.top = true; }
+  else if (point.y >= bottom - snap) { point.y = bottom; point.bottom = true; }
+  return point;
+}
+
+module.exports = { rowsFor, boundsFor, layoutFor, opacityFor, dragPosition };

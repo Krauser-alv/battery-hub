@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { rowsFor, boundsFor, layoutFor, opacityFor } = require('../src/main/overlay-model');
+const { rowsFor, boundsFor, layoutFor, opacityFor, dragPosition } = require('../src/main/overlay-model');
 
 const { activeOverlayDevices } = require('../src/renderer/overlay-devices');
 
@@ -77,4 +77,27 @@ test('Settings offers only active devices, including unchecked ones after reconn
   assert.deepEqual(rowsFor(devices, options, 9), []);
   options.overlayExcluded = [];
   assert.equal(rowsFor(devices, options, 9).length, 1);
+});
+
+test('snap all four corners and grow inward when the device list changes', () => {
+  const area = { x: -1200, y: -800, width: 1200, height: 760 };
+  for (const right of [false, true]) {
+    for (const bottom of [false, true]) {
+      const cursor = { x: right ? -1 : -1200, y: bottom ? -1 : -800 };
+      const p = dragPosition(area, cursor, { x: 110, y: 14 }, 226, 32);
+      const layout = layoutFor(area, 5, { overlaySize: '150' });
+      assert.deepEqual(boundsFor(area, p, 5, layout), {
+        x: right ? -339 : -1200, y: bottom ? -280 : -800, width: 339, height: 240,
+      });
+    }
+  }
+});
+
+test('snap only within eight pixels and leave free placement in the interior', () => {
+  const area = { x: 0, y: 40, width: 1920, height: 1000 };
+  const at = x => dragPosition(area, { x, y: 190 }, { x: 20, y: 8 }, 226, 32);
+  assert.deepEqual(at(28), { x: 0, y: 182, left: true });
+  assert.deepEqual(at(29), { x: 9, y: 182 });
+  assert.deepEqual(at(1706), { x: 1694, y: 182, right: true });
+  assert.deepEqual(at(1705), { x: 1685, y: 182 });
 });

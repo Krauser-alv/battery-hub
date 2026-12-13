@@ -20,7 +20,7 @@ test('the overlay never takes focus and restores click-through after moving', as
     constructor(options) {
       super();
       this.options = options;
-      this.webContents = { send: (_, data) => { this.data = data; } };
+      this.webContents = { ipc: new EventEmitter(), send: (_, data) => { this.data = data; } };
       win = this;
     }
     setIgnoreMouseEvents(ignore) { this.ignore = ignore; }
@@ -31,11 +31,16 @@ test('the overlay never takes focus and restores click-through after moving', as
     showInactive() { this.visible = true; }
     isDestroyed() { return this.destroyed; }
     destroy() { this.destroyed = true; }
-    getPosition() { return [-500, 200]; }
+    getBounds() { return this.bounds; }
     setBounds(bounds) { this.bounds = bounds; }
   }
-  const display = () => ({ workArea: { x: -900, y: 0, width: 900, height: 600 } });
-  const screen = { getPrimaryDisplay: display, getDisplayNearestPoint: display };
+  const left = { id: 1, workArea: { x: -900, y: 0, width: 900, height: 600 } };
+  const right = { id: 2, workArea: { x: 0, y: -50, width: 1200, height: 800 } };
+  let cursor = { x: -450, y: 210 };
+  const screen = {
+    getPrimaryDisplay: () => left, getDisplayNearestPoint: p => p.x < 0 ? left : right,
+    getAllDisplays: () => [left, right], getCursorScreenPoint: () => cursor,
+  };
   const original = Module._load;
   let overlay;
   try {
@@ -58,9 +63,32 @@ test('the overlay never takes focus and restores click-through after moving', as
   assert.equal(win.data.rows[0].low, true);
   overlay.reposition();
   assert.equal(win.ignore, false);
-  win.emit('moved');
+  const send = phase => win.webContents.ipc.emit('overlay-drag', {}, phase, { x: 50, y: 10 });
+  send('start');
+  cursor = { x: -1, y: 599 };
+  send('move');
+  assert.deepEqual(win.bounds, { x: -226, y: 568, width: 226, height: 32 });
+  cursor = { x: 1, y: -48 };
+  send('move');
+  assert.deepEqual(win.bounds, { x: 0, y: -50, width: 226, height: 32 });
+  cursor = { x: 1195, y: 749 };
+  send('end');
+  assert.equal(settings.overlayPosition.displayId, 2);
+  assert.deepEqual(win.bounds, { x: 974, y: 718, width: 226, height: 32 });
+  settings.overlayStyle = 'compact';
+  overlay.update();
+  await new Promise(setImmediate);
+  assert.deepEqual(win.bounds, { x: 1092, y: 718, width: 108, height: 32 });
+  send('start');
+  cursor = { x: -450, y: 210 };
+  send('end');
   t.mock.timers.tick(15000);
   assert.equal(win.ignore, true);
+  assert.equal(win.bounds.x, -500);
+  assert.equal(win.bounds.y, 200);
+  cursor = { x: 30, y: 0 };
+  send('start');
+  send('move');
   assert.equal(win.bounds.x, -500);
   settings.overlayShortcut = true;
   overlay.configure();

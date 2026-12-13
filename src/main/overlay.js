@@ -1,11 +1,13 @@
 const { BrowserWindow, screen, globalShortcut } = require('electron');
 const path = require('path');
 const store = require('./store');
-const { rowsFor, boundsFor, layoutFor, opacityFor } = require('./overlay-model');
+const { rowsFor, boundsFor, layoutFor, opacityFor, dragPosition } = require('./overlay-model');
 
 const startedAt = Date.now();
 let win = null;
 let moveTimer = null;
+let drag = null;
+let presentation = null;
 let ready = false;
 let pending = null;
 let hidden = false;
@@ -21,6 +23,7 @@ function configure() {
   const shortcut = enabled && store.getSetting('overlayShortcut');
   if (shortcut && !shortcutActive) {
     shortcutActive = globalShortcut.register(key, () => {
+      finishDrag();
       hidden = !hidden;
       clearTimeout(moveTimer);
       moveTimer = null;
@@ -79,6 +82,31 @@ function status() {
   return { shortcutActive, gameFailed, hidden, startedAt };
 }
 
+// Use the monitor under the pointer, even when the window is pinned to an edge.
+function moveWithPointer() {
+  if (!drag || !presentation || !win) return;
+  const cursor = screen.getCursorScreenPoint();
+  const display = screen.getDisplayNearestPoint(cursor);
+  const { workArea } = display;
+  const { count, settings } = presentation;
+  const layout = layoutFor(workArea, count, settings, true);
+  const { width, height } = boundsFor(workArea, null, count, layout);
+  const point = dragPosition(workArea, cursor, drag.offset, width, height);
+  drag.position = { ...point, displayId: display.id };
+  const next = { x: point.x, y: point.y, width, height };
+  const current = win.getBounds();
+  if (next.x !== current.x || next.y !== current.y || width !== current.width || height !== current.height) {
+    win.setBounds(next);
+  }
+  if (presentation.displayId !== display.id) refresh();
+}
+
+function finishDrag() {
+  const position = drag?.position;
+  drag = null;
+  if (position) store.setSettings({ overlayPosition: position });
+}
+
 function create() {
   const w = new BrowserWindow({
     show: false, frame: false, transparent: true, hasShadow: false,
@@ -97,16 +125,24 @@ function create() {
     ready = true;
     refresh();
   });
-  w.on('moved', () => {
-    if (w !== win || !moveTimer) return;
-    const [x, y] = w.getPosition();
-    store.setSettings({ overlayPosition: { x, y } });
+  w.webContents.ipc.on('overlay-drag', (event, phase, offset) => {
+    if (w !== win || !moveTimer || !ready) return;
+    if (phase === 'start' && Number.isFinite(offset?.x) && Number.isFinite(offset?.y)) {
+      drag = { offset };
+    } else if (drag && phase === 'move') {
+      moveWithPointer();
+    } else if (drag && phase === 'end') {
+      moveWithPointer();
+      finishDrag();
+    }
   });
   w.on('closed', () => { if (win === w) destroy(); });
   w.loadFile(path.join(__dirname, '../renderer/overlay.html'));
 }
 
 function destroy() {
+  finishDrag();
+  presentation = null;
   clearTimeout(moveTimer);
   moveTimer = null;
   clearImmediate(pending);
@@ -129,8 +165,10 @@ function refresh() {
   if (!win) create();
   if (!ready) return;
 
-  const point = settings.overlayPosition;
-  const display = point ? screen.getDisplayNearestPoint(point) : screen.getPrimaryDisplay();
+  const point = drag?.position || settings.overlayPosition;
+  const savedDisplay = point?.displayId != null && screen.getAllDisplays().find(d => d.id === point.displayId);
+  const display = savedDisplay || (point ? screen.getDisplayNearestPoint(point) : screen.getPrimaryDisplay());
+  presentation = { count: rows.length || 1, settings, displayId: display.id };
   const layout = layoutFor(display.workArea, rows.length || 1, settings, !!moveTimer);
   const bounds = boundsFor(display.workArea, point, rows.length || 1, layout);
   win.setBounds(bounds);
@@ -155,6 +193,7 @@ function reposition() {
   hidden = false;
   clearTimeout(moveTimer);
   moveTimer = setTimeout(() => {
+    finishDrag();
     moveTimer = null;
     refresh();
   }, 15000);

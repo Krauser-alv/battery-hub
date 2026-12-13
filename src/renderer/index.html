@@ -159,6 +159,32 @@
             </div>
           </div>
 
+          <div class="settings-group-title">Battery overlay</div>
+          <div class="settings-panel">
+            <div class="settings-row">
+              <div class="settings-label">
+                <span class="settings-title">Show connected devices</span>
+                <span class="settings-hint">Use borderless mode for games. ≈ means an estimated level.</span>
+              </div>
+              <button class="toggle" data-setting="overlayEnabled" role="switch"><span class="toggle-knob"></span></button>
+            </div>
+            <div class="settings-row" data-depends="overlayEnabled">
+              <span class="settings-title">Controllers only</span>
+              <button class="toggle" data-setting="overlayControllers" role="switch"><span class="toggle-knob"></span></button>
+            </div>
+            <div class="settings-row" data-depends="overlayEnabled">
+              <span class="settings-title">Opacity</span>
+              <div class="stepper">
+                <input type="number" data-setting="overlayOpacity" min="10" max="100" step="5" />
+                <span class="stepper-unit">%</span>
+              </div>
+            </div>
+            <div class="settings-row" data-depends="overlayEnabled">
+              <span class="settings-hint">Drag the overlay within 15 seconds.</span>
+              <button class="btn btn-ghost" id="move-overlay">Move overlay</button>
+            </div>
+          </div>
+
           <div class="settings-group-title">Notifications</div>
           <div class="settings-panel">
             <div class="settings-row">

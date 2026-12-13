@@ -50,6 +50,7 @@ const store = require('./store');
 const poller = require('./poller');
 const usbWatch = require('./usb-watch');
 const tray = require('./tray');
+const overlay = require('./overlay');
 const flyout = require('./flyout');
 const system = require('./system-batteries');
 const diagnostics = require('./diagnostics');
@@ -125,6 +126,7 @@ async function applyStartupTask({ ask = true } = {}) {
 
 // Single place that fans a device update out to the UI, tray, and notifications.
 function broadcast(deviceState) {
+  overlay.update();
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('battery-update', deviceState);
   }
@@ -258,6 +260,7 @@ function createWindow(forceShow) {
 
 function quitApp() {
   isQuitting = true;
+  overlay.destroy();
   flyout.destroy();
   system.stopWatching();
   tray.hideAll();
@@ -301,11 +304,13 @@ app.whenReady().then(() => {
   const startHidden = !process.argv.includes('--show') && store.getSetting('trayEnabled')
     && (store.getSetting('startMinimized') || process.argv.includes('--hidden'));
   if (!startHidden) createWindow(true);
+  overlay.watchDisplays();
   flyout.prepare(roundWindowCorners);
   scheduleUpdateChecks();
   scheduleReplyChecks();
   poller.setCardsChangedHandler((droppedId) => {
     if (droppedId) {
+      overlay.update();
       notifier.reset(droppedId);
       tray.removeDevice(droppedId);
       flyout.update(tray.list());
@@ -378,6 +383,7 @@ ipcMain.handle('devices:add', (evt, { id, driverId, profile, product, manufactur
 
 ipcMain.handle('devices:remove', (evt, id) => {
   store.removeDevice(id);
+  overlay.update();
   notifier.reset(id);
   tray.removeDevice(id);
   flyout.update(tray.list());
@@ -396,6 +402,7 @@ ipcMain.handle('devices:reorder', (evt, ids) => {
 ipcMain.handle('devices:rename', (evt, { id, name }) => {
   const clean = (name || '').trim();
   const saved = store.upsertDevice(id, { customName: clean || null });
+  overlay.update();
   restartPoller();
   return saved;
 });
@@ -404,6 +411,7 @@ ipcMain.handle('devices:rename', (evt, { id, name }) => {
 // the device's tray picture is switched straight away.
 ipcMain.handle('devices:set-icon', (evt, { id, icon }) => {
   const saved = store.upsertDevice(id, { customIcon: icon || null });
+  overlay.update();
   try { tray.setDeviceIcon(id, icon || null); flyout.update(tray.list()); } catch (e) { logLine('ERROR', `tray icon change failed: ${e && e.stack || e}`); }
   return saved;
 });
@@ -419,6 +427,7 @@ ipcMain.handle('devices:set-stale-alert', (evt, { id, days }) => {
 ipcMain.handle('devices:set-alert', (evt, { id, threshold }) => {
   const n = Number(threshold);
   const value = threshold == null || Number.isNaN(n) ? null : Math.max(5, Math.min(95, Math.round(n)));
+  overlay.update();
   return store.upsertDevice(id, { alertThreshold: value });
 });
 
@@ -426,6 +435,7 @@ ipcMain.handle('devices:set-alert', (evt, { id, threshold }) => {
 // drops its tray icon and pending notification state. Unhiding restores all of it.
 ipcMain.handle('devices:set-hidden', (evt, { id, hidden }) => {
   const saved = store.upsertDevice(id, { hidden: !!hidden });
+  overlay.update();
   if (hidden) {
     notifier.reset(id);
     tray.removeDevice(id);
@@ -460,10 +470,13 @@ ipcMain.handle('devices:poll-now', async () => {
 
 // ---- IPC: settings ----
 
+ipcMain.on('overlay:move', () => overlay.reposition());
+
 ipcMain.handle('settings:get', () => store.getSettings());
 
 ipcMain.handle('settings:set', async (evt, patch) => {
   store.setSettings(patch);
+  overlay.update();
 
   if ('theme' in patch) applyTheme();
   // Awaited: the Store copy's switch then shows what Windows answered (applyStartupTask).

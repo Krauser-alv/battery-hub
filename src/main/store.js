@@ -7,6 +7,10 @@ const DEFAULT_SETTINGS = {
   theme: 'system',          // 'system' | 'light' | 'dark'
   density: 'detailed',      // 'detailed' | 'compact'
   sortMode: 'urgent',       // 'urgent' | 'manual'
+  overlayEnabled: false,
+  overlayOpacity: 75,
+  overlayControllers: false,
+  overlayPosition: null,
   reduceMotion: false,      // disable all UI animations/transitions
   notifyEnabled: true,
   language: 'system',       // 'system' follows Windows; or en, es, zh, he, pt, ru

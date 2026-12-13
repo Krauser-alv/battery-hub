@@ -4,6 +4,13 @@
 // English. Loaded as a plain script in the windows and required in Node, like estimate.js.
 const BH_STRINGS = {
   ru: {
+    "Battery overlay": "Индикатор заряда",
+    "Show connected devices": "Показывать подключённые устройства",
+    "Use borderless mode for games. ≈ means an estimated level.": "В играх используйте режим без рамки. ≈ означает примерный заряд.",
+    "Controllers only": "Только геймпады",
+    "Opacity": "Непрозрачность",
+    "Drag the overlay within 15 seconds.": "Перетащите индикатор в течение 15 секунд.",
+    "Move overlay": "Переместить",
     "Your reports": "Ваши отчёты",
     "Reports sent from here without a GitHub account, with the replies to them.": "Отчёты, отправленные отсюда без аккаунта GitHub, и ответы на них.",
     "No GitHub account? Send it from here instead: the replies show up in Settings → Help → Your reports, and you can answer them there.": "Нет аккаунта GitHub? Отправьте отчёт отсюда. Ответы появятся в разделе «Настройки → Помощь → Ваши отчёты», где вы сможете ответить.",
@@ -274,6 +281,13 @@ const BH_STRINGS = {
     "Updates come from the Microsoft Store. Open it and check for updates.": "Обновления приходят из Microsoft Store. Откройте его и проверьте наличие обновлений.",
   },
   es: {
+    "Battery overlay": "Indicador flotante",
+    "Show connected devices": "Mostrar dispositivos conectados",
+    "Use borderless mode for games. ≈ means an estimated level.": "Usa el modo sin bordes al jugar. ≈ indica un nivel estimado.",
+    "Controllers only": "Solo mandos",
+    "Opacity": "Opacidad",
+    "Drag the overlay within 15 seconds.": "Tienes 15 segundos para arrastrar el indicador.",
+    "Move overlay": "Mover indicador",
     'Devices': 'Dispositivos',
     'Add device': 'Añadir dispositivo',
     'Settings': 'Ajustes',
@@ -453,6 +467,13 @@ const BH_STRINGS = {
   },
 
   zh: {
+    "Battery overlay": "电量悬浮窗",
+    "Show connected devices": "显示已连接的设备",
+    "Use borderless mode for games. ≈ means an estimated level.": "请使用无边框窗口模式玩游戏。≈ 表示估算电量。",
+    "Controllers only": "仅显示手柄",
+    "Opacity": "不透明度",
+    "Drag the overlay within 15 seconds.": "请在 15 秒内拖动悬浮窗。",
+    "Move overlay": "移动悬浮窗",
     'Devices': '设备',
     'Add device': '添加设备',
     'Settings': '设置',
@@ -632,6 +653,13 @@ const BH_STRINGS = {
   },
 
   he: {
+    "Battery overlay": "חלונית סוללה",
+    "Show connected devices": "הצגת מכשירים מחוברים",
+    "Use borderless mode for games. ≈ means an estimated level.": "במשחקים יש להשתמש במצב ללא מסגרת. ≈ מציין רמה משוערת.",
+    "Controllers only": "בקרי משחק בלבד",
+    "Opacity": "אטימות",
+    "Drag the overlay within 15 seconds.": "אפשר לגרור את החלונית במשך 15 שניות.",
+    "Move overlay": "הזזת החלונית",
     'Devices': 'מכשירים',
     'Add device': 'הוספת מכשיר',
     'Settings': 'הגדרות',
@@ -813,6 +841,13 @@ const BH_STRINGS = {
   // Português do Brasil. Termos do Windows em pt-BR (Configurações, Bandeja do sistema); avisos sem
   // depender do gênero do dispositivo; "receptor" para dongle.
   pt: {
+    "Battery overlay": "Indicador flutuante",
+    "Show connected devices": "Mostrar dispositivos conectados",
+    "Use borderless mode for games. ≈ means an estimated level.": "Jogue no modo sem bordas. ≈ indica um nível estimado.",
+    "Controllers only": "Apenas controles",
+    "Opacity": "Opacidade",
+    "Drag the overlay within 15 seconds.": "Arraste o indicador em até 15 segundos.",
+    "Move overlay": "Mover indicador",
     'Left': 'Esquerdo',
     'Right': 'Direito',
     'Case': 'Estojo',

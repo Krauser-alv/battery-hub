@@ -911,6 +911,7 @@ function wireSettingsControls() {
       updateSetting(inp.dataset.setting, v);
     });
   });
+  document.getElementById('move-overlay').addEventListener('click', () => window.batteryHub.moveOverlay?.());
   const quitBtn = document.getElementById('quit-app-btn');
   if (quitBtn) quitBtn.addEventListener('click', () => window.batteryHub.quitApp && window.batteryHub.quitApp());
 }

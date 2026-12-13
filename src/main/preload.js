@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('batteryHub', {
+  moveOverlay: () => ipcRenderer.send('overlay:move'),
   // devices
   listLiveDevices: () => ipcRenderer.invoke('devices:list-live'),
   listSavedDevices: () => ipcRenderer.invoke('devices:list-saved'),

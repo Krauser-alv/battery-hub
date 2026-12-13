@@ -49,6 +49,8 @@ if (!window.batteryHub) {
   };
 
   let mockSettings = {
+    overlayStyle: 'detailed', overlayOrientation: 'vertical', overlaySize: '100', overlayOpacity: 75,
+    overlaySmart: true, overlayShortcut: true, overlayExcluded: [],
     pollIntervalSec: 60, theme: 'system', density: 'detailed', sortMode: 'urgent',
     notifyEnabled: true, notifyThreshold: 20, notifyCharged: false,
     trayEnabled: true, trayMode: 'perDevice', closeToTray: true, launchAtLogin: false, startMinimized: false,
@@ -91,6 +93,8 @@ if (!window.batteryHub) {
     minimizeWindow: () => {},
     closeWindow: () => {},
     quitApp: () => {},
+    relayAvailable: async () => false,
+    onShowMyReports: () => {},
     __mock: true,
   };
 }

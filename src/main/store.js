@@ -11,6 +11,13 @@ const DEFAULT_SETTINGS = {
   overlayOpacity: 75,
   overlayControllers: false,
   overlayPosition: null,
+  overlayStyle: 'detailed',
+  overlaySize: '100',
+  overlayOrientation: 'vertical',
+  overlayExcluded: [],
+  overlaySmart: true,
+  overlayGame: false,
+  overlayShortcut: true,
   reduceMotion: false,      // disable all UI animations/transitions
   notifyEnabled: true,
   language: 'system',       // 'system' follows Windows; or en, es, zh, he, pt, ru

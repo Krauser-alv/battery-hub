@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { rowsFor, boundsFor } = require('../src/main/overlay-model');
+const { rowsFor, boundsFor, layoutFor, opacityFor } = require('../src/main/overlay-model');
 
 const pad = { id: 'xinput:0', product: 'Xbox', lastReading: { capacity: 35 }, lastReadingAt: 10, online: true };
 const settings = { notifyThreshold: 20 };
@@ -30,4 +30,30 @@ test('negative display coordinates, removed monitors and growing lists', () => {
     { x: -900, y: -80, width: 226, height: 32 });
   assert.deepEqual(boundsFor(area, { x: 500, y: 970 }, 3),
     { x: -226, y: 884, width: 226, height: 96 });
+});
+
+test('device exclusions survive controller filtering without changing the saved device', () => {
+  const options = { ...settings, overlayExcluded: [pad.id], overlayControllers: true };
+  assert.deepEqual(rowsFor([pad], options, 9), []);
+  assert.equal(rowsFor([pad], settings, 9).length, 1);
+});
+
+test('smart opacity respects low alerts, the charging state and the user setting', () => {
+  const options = { ...settings, overlayOpacity: 50, overlaySmart: true };
+  const low = { ...pad, lastReading: { capacity: 5 } };
+  assert.equal(opacityFor(options, rowsFor([pad, low], options, 9)), 1);
+  assert.equal(opacityFor({ ...options, overlaySmart: false }, [{ low: true }]), 0.5);
+  low.lastReading.charging = true;
+  assert.equal(opacityFor(options, rowsFor([low], options, 9)), 0.5);
+});
+
+test('scaled horizontal indicators wrap and stay inside the current monitor', () => {
+  const area = { x: -400, y: 0, width: 400, height: 300 };
+  const options = { overlayOrientation: 'horizontal', overlaySize: '125', overlayStyle: 'compact' };
+  const layout = layoutFor(area, 3, options);
+  assert.equal(layout.columns, 2);
+  assert.deepEqual(boundsFor(area, null, 3, layout), { x: -286, y: 16, width: 270, height: 80 });
+  assert.equal(layoutFor(area, 3, { ...options, overlayStyle: 'minimal' }).columns, 3);
+  assert.equal(layoutFor(area, 3, { ...options, overlayStyle: 'detailed' }).columns, 1);
+  assert.equal(layoutFor(area, 3, { ...options, overlayOrientation: 'vertical' }).columns, 1);
 });

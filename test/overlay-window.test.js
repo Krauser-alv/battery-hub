@@ -11,7 +11,11 @@ test('the overlay never takes focus and restores click-through after moving', as
     setSettings: patch => Object.assign(settings, patch),
     getDevices: () => [pad],
   };
-  let win;
+  let win, hotkey;
+  const globalShortcut = {
+    register(key, fn) { assert.equal(key, 'Control+Alt+B'); hotkey = fn; return true; },
+    unregister() { hotkey = null; },
+  };
   class BrowserWindow extends EventEmitter {
     constructor(options) {
       super();
@@ -23,6 +27,7 @@ test('the overlay never takes focus and restores click-through after moving', as
     setAlwaysOnTop(top) { this.top = top; }
     loadFile() {}
     isVisible() { return this.visible; }
+    hide() { this.visible = false; }
     showInactive() { this.visible = true; }
     isDestroyed() { return this.destroyed; }
     destroy() { this.destroyed = true; }
@@ -35,7 +40,7 @@ test('the overlay never takes focus and restores click-through after moving', as
   let overlay;
   try {
     Module._load = function (request, ...args) {
-      if (request === 'electron') return { BrowserWindow, screen };
+      if (request === 'electron') return { BrowserWindow, screen, globalShortcut };
       if (request === './store') return store;
       return original.call(this, request, ...args);
     };
@@ -57,6 +62,31 @@ test('the overlay never takes focus and restores click-through after moving', as
   t.mock.timers.tick(15000);
   assert.equal(win.ignore, true);
   assert.equal(win.bounds.x, -500);
+  settings.overlayShortcut = true;
+  overlay.configure();
+  hotkey();
+  await new Promise(setImmediate);
+  assert.equal(win.visible, false);
+  hotkey();
+  await new Promise(setImmediate);
+  assert.equal(win.visible, true);
+  settings.overlayShortcut = false;
+  overlay.configure();
+  assert.equal(hotkey, null);
+  const { PassThrough } = require('node:stream');
+  const helper = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough() });
+  t.mock.method(require('child_process'), 'spawn', () => helper);
+  settings.overlayGame = true;
+  overlay.configure();
+  helper.stdout.write('0\n');
+  await new Promise(setImmediate);
+  assert.equal(win.visible, false);
+  helper.stdout.write('1\n');
+  await new Promise(setImmediate);
+  assert.equal(win.visible, true);
+  settings.overlayGame = false;
+  overlay.configure();
+  assert.ok(helper.stdin.writableEnded);
   pad.online = false;
   overlay.update();
   await new Promise(setImmediate);

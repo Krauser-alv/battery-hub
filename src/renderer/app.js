@@ -171,6 +171,7 @@ function renderHiddenBar(hiddenCount) {
 
 async function refreshDashboard() {
   state.saved = await window.batteryHub.listSavedDevices();
+  if (state.view === 'settings') overlayChoices(currentSettings);
   const grid = document.getElementById('device-grid');
   const empty = document.getElementById('dashboard-empty');
   const allIds = orderedIds();
@@ -828,7 +829,40 @@ function applyClientSettings(s) {
   document.body.classList.toggle('reduce-motion', !!s.reduceMotion);
 }
 
+function overlayChoices(s) {
+  const host = document.getElementById('overlay-devices');
+  const devices = Object.values(state.saved).filter(d => !d.hidden &&
+    (!s.overlayControllers || d.id.startsWith('xinput:') || deviceIconName(d) === 'controller'));
+  host.parentElement.hidden = !devices.length;
+  host.replaceChildren(...devices.map(d => {
+    const label = document.createElement('label');
+    label.setAttribute('data-no-translate', '');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = !s.overlayExcluded?.includes(d.id);
+    box.addEventListener('change', () => {
+      const excluded = new Set(currentSettings.overlayExcluded);
+      if (box.checked) excluded.delete(d.id);
+      else excluded.add(d.id);
+      updateSetting('overlayExcluded', [...excluded]);
+    });
+    label.append(box, d.customName || d.product || d.id);
+    return label;
+  }));
+}
+
+async function showOverlayStatus(s) {
+  const message = document.getElementById('overlay-warning');
+  const status = await window.batteryHub.overlayStatus?.();
+  message.textContent = !status || !s.overlayEnabled ? '' :
+    s.overlayShortcut && !status.shortcutActive ? 'Shortcut unavailable.' :
+    status.gameFailed ? 'Fullscreen detection unavailable.' : '';
+  message.hidden = !message.textContent;
+}
+
 function reflectSettingControls(s) {
+  overlayChoices(s);
+  showOverlayStatus(s);
   document.querySelectorAll('.toggle[data-setting]').forEach((t) => {
     t.classList.toggle('on', !!s[t.dataset.setting]);
   });

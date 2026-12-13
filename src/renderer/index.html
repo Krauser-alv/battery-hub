@@ -168,6 +168,36 @@
               </div>
               <button class="toggle" data-setting="overlayEnabled" role="switch"><span class="toggle-knob"></span></button>
             </div>
+            <div class="settings-row overlay-option" data-depends="overlayEnabled">
+              <div class="settings-label">
+                <span class="settings-title">Overlay style</span>
+              </div>
+              <div class="segmented" data-setting="overlayStyle">
+                <button data-value="compact">Compact view</button>
+                <button data-value="detailed">Detailed view</button>
+                <button data-value="minimal">Minimalist</button>
+              </div>
+            </div>
+            <div class="settings-row overlay-option" data-depends="overlayEnabled">
+              <div class="settings-label">
+                <span class="settings-title">Orientation</span>
+              </div>
+              <div class="segmented" data-setting="overlayOrientation">
+                <button data-value="vertical">Vertical</button>
+                <button data-value="horizontal">Horizontal</button>
+              </div>
+            </div>
+            <div class="settings-row overlay-option" data-depends="overlayEnabled">
+              <div class="settings-label">
+                <span class="settings-title">Overlay size</span>
+              </div>
+              <div class="segmented" data-setting="overlaySize">
+                <button data-value="80">80%</button>
+                <button data-value="100">100%</button>
+                <button data-value="125">125%</button>
+                <button data-value="150">150%</button>
+              </div>
+            </div>
             <div class="settings-row" data-depends="overlayEnabled">
               <span class="settings-title">Controllers only</span>
               <button class="toggle" data-setting="overlayControllers" role="switch"><span class="toggle-knob"></span></button>
@@ -178,6 +208,31 @@
                 <input type="number" data-setting="overlayOpacity" min="10" max="100" step="5" />
                 <span class="stepper-unit">%</span>
               </div>
+            </div>
+            <div class="settings-row overlay-option" data-depends="overlayEnabled">
+              <div class="settings-label">
+                <span class="settings-title">Smart opacity</span>
+                <span class="settings-hint">Use 100% opacity on low battery.</span>
+              </div>
+              <button class="toggle" data-setting="overlaySmart" role="switch"><span class="toggle-knob"></span></button>
+            </div>
+            <div class="settings-row overlay-option" data-depends="overlayEnabled">
+              <div class="settings-label">
+                <span class="settings-title">Automatic game mode</span>
+                <span class="settings-hint">Show only when the active window fills a screen.</span>
+              </div>
+              <button class="toggle" data-setting="overlayGame" role="switch"><span class="toggle-knob"></span></button>
+            </div>
+            <div class="settings-row overlay-option" data-depends="overlayEnabled">
+              <div class="settings-label">
+                <span class="settings-title">Show or hide with Ctrl + Alt + B</span>
+              </div>
+              <button class="toggle" data-setting="overlayShortcut" role="switch"><span class="toggle-knob"></span></button>
+            </div>
+            <div id="overlay-warning" class="settings-row settings-hint" role="status" hidden></div>
+            <div class="settings-row overlay-choice" data-depends="overlayEnabled">
+              <span class="settings-title">Devices in the overlay</span>
+              <div id="overlay-devices"></div>
             </div>
             <div class="settings-row" data-depends="overlayEnabled">
               <span class="settings-hint">Drag the overlay within 15 seconds.</span>

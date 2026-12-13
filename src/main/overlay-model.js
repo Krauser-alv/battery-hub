@@ -4,7 +4,7 @@ function rowsFor(devices, settings, startedAt) {
   const rows = [];
   for (const d of Object.values(devices)) {
     // A saved online flag can outlive both the process and the connection.
-    if (d.hidden || d.online !== true || d.lastError || !(d.lastReadingAt >= startedAt)) continue;
+    if (settings.overlayExcluded?.includes(d.id) || d.hidden || d.online !== true || d.lastError || !(d.lastReadingAt >= startedAt)) continue;
     const level = d.lastReading?.capacity;
     if (!Number.isFinite(level) || level < 0 || level > 100) continue;
     const approximate = d.id.startsWith('xinput:');
@@ -19,9 +19,25 @@ function rowsFor(devices, settings, startedAt) {
   return rows.sort((a, b) => Number(b.low) - Number(a.low) || a.level - b.level);
 }
 
-function boundsFor(area, point, count) {
-  const width = Math.min(area.width, 226);
-  const height = Math.min(area.height, count * 32);
+function layoutFor(area, count, settings, moving) {
+  const style = ['minimal', 'compact'].includes(settings.overlayStyle) ? settings.overlayStyle : 'detailed';
+  const scale = [80, 100, 125, 150].includes(+settings.overlaySize) ? +settings.overlaySize / 100 : 1;
+  const cell = Math.min(area.width, Math.ceil(({ minimal: 56, compact: 108, detailed: 226 })[style] * scale));
+  const line = Math.ceil(32 * scale);
+  const capacity = Math.max(1, Math.floor(area.width / cell));
+  const columns = Math.min(capacity, settings.overlayOrientation === 'horizontal'
+    ? count : Math.ceil(count / Math.max(1, Math.floor(area.height / line))));
+  return { style, scale, columns, cell, line, moving };
+}
+
+function opacityFor(settings, rows) {
+  if (settings.overlaySmart && rows.some(row => row.low)) return 1;
+  return Math.min(100, Math.max(10, settings.overlayOpacity)) / 100;
+}
+
+function boundsFor(area, point, count, layout = layoutFor(area, count, {})) {
+  const width = Math.min(area.width, layout.cell * layout.columns);
+  const height = Math.min(area.height, Math.ceil(count / layout.columns) * layout.line);
   const right = area.x + area.width - width;
   const bottom = area.y + area.height - height;
   return {
@@ -31,4 +47,4 @@ function boundsFor(area, point, count) {
   };
 }
 
-module.exports = { rowsFor, boundsFor };
+module.exports = { rowsFor, boundsFor, layoutFor, opacityFor };

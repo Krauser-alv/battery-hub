@@ -260,7 +260,7 @@ function createWindow(forceShow) {
 
 function quitApp() {
   isQuitting = true;
-  overlay.destroy();
+  overlay.shutdown();
   flyout.destroy();
   system.stopWatching();
   tray.hideAll();
@@ -305,6 +305,7 @@ app.whenReady().then(() => {
     && (store.getSetting('startMinimized') || process.argv.includes('--hidden'));
   if (!startHidden) createWindow(true);
   overlay.watchDisplays();
+  overlay.configure();
   flyout.prepare(roundWindowCorners);
   scheduleUpdateChecks();
   scheduleReplyChecks();
@@ -336,7 +337,7 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin' && isQuitting) app.quit();
 });
 
-app.on('before-quit', () => { isQuitting = true; });
+app.on('before-quit', () => { isQuitting = true; overlay.shutdown(); });
 
 // ---- IPC: devices ----
 
@@ -470,13 +471,14 @@ ipcMain.handle('devices:poll-now', async () => {
 
 // ---- IPC: settings ----
 
+ipcMain.handle('overlay:status', () => overlay.status());
 ipcMain.on('overlay:move', () => overlay.reposition());
 
 ipcMain.handle('settings:get', () => store.getSettings());
 
 ipcMain.handle('settings:set', async (evt, patch) => {
   store.setSettings(patch);
-  overlay.update();
+  overlay.configure();
 
   if ('theme' in patch) applyTheme();
   // Awaited: the Store copy's switch then shows what Windows answered (applyStartupTask).

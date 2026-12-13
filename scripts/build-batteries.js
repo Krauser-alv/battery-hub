@@ -65,3 +65,9 @@ if (!(fs.existsSync(STARTUP_OUT) && fs.statSync(STARTUP_OUT).mtimeMs >= fs.statS
     console.log('build-batteries: could not build the startup task helper, skipping it');
   }
 }
+
+const GAME_SOURCE = path.join(ROOT, 'src', 'main', 'batteries', 'FullscreenWatch.cs');
+const GAME_OUT = path.join(ROOT, 'src', 'main', 'fullscreen-watch.exe');
+if (!fs.existsSync(GAME_OUT) || fs.statSync(GAME_OUT).mtimeMs < fs.statSync(GAME_SOURCE).mtimeMs) {
+  execFileSync(CSC, ['/nologo', '/optimize+', '/target:exe', '/platform:anycpu', '/out:' + GAME_OUT, GAME_SOURCE], { stdio: 'inherit' });
+}

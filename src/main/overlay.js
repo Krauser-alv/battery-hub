@@ -76,7 +76,7 @@ function shutdown() {
 }
 
 function status() {
-  return { shortcutActive, gameFailed, hidden };
+  return { shortcutActive, gameFailed, hidden, startedAt };
 }
 
 function create() {

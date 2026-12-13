@@ -2,6 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { rowsFor, boundsFor, layoutFor, opacityFor } = require('../src/main/overlay-model');
 
+const { activeOverlayDevices } = require('../src/renderer/overlay-devices');
+
 const pad = { id: 'xinput:0', product: 'Xbox', lastReading: { capacity: 35 }, lastReadingAt: 10, online: true };
 const settings = { notifyThreshold: 20 };
 
@@ -9,6 +11,7 @@ test('only online devices with valid readings from this session are shown', () =
   for (const patch of [{ hidden: true }, { online: false }, { online: undefined },
     { lastReadingAt: 8 }, { lastError: 'timeout' }, { lastReading: null },
     { lastReading: { capacity: null } }, { lastReading: { capacity: 101 } }]) {
+    assert.deepEqual(activeOverlayDevices([{ ...pad, ...patch }], settings, 9), []);
     assert.deepEqual(rowsFor([{ ...pad, ...patch }], settings, 9), []);
   }
 });
@@ -56,4 +59,22 @@ test('scaled horizontal indicators wrap and stay inside the current monitor', ()
   assert.equal(layoutFor(area, 3, { ...options, overlayStyle: 'minimal' }).columns, 3);
   assert.equal(layoutFor(area, 3, { ...options, overlayStyle: 'detailed' }).columns, 1);
   assert.equal(layoutFor(area, 3, { ...options, overlayOrientation: 'vertical' }).columns, 1);
+});
+
+test('Settings offers only active devices, including unchecked ones after reconnect', () => {
+  const options = { ...settings, overlayExcluded: [pad.id] };
+  const devices = Array.from({ length: 15 }, (_, i) =>
+    ({ ...pad, id: 'bt:' + i, product: 'Mouse', online: i === 0 }));
+  const controller = { ...pad };
+  devices.push(controller);
+  assert.deepEqual(activeOverlayDevices(devices, options, 9), [devices[0], controller]);
+  assert.equal(rowsFor(devices, options, 9).length, 1);
+  options.overlayControllers = true;
+  controller.online = false;
+  assert.deepEqual(activeOverlayDevices(devices, options, 9), []);
+  controller.online = true;
+  assert.deepEqual(activeOverlayDevices(devices, options, 9), [controller]);
+  assert.deepEqual(rowsFor(devices, options, 9), []);
+  options.overlayExcluded = [];
+  assert.equal(rowsFor(devices, options, 9).length, 1);
 });

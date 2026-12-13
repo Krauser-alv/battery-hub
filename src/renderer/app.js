@@ -436,6 +436,7 @@ if (window.batteryHub.onDevicesChanged) window.batteryHub.onDevicesChanged(() =>
 
 window.batteryHub.onBatteryUpdate((dev) => {
   state.saved[dev.id] = dev;
+  if (state.view === 'settings') overlayChoices(currentSettings);
   const card = state.cardEls.get(dev.id);
   if (card) applyReading(card, dev);
   resortCards();
@@ -829,11 +830,24 @@ function applyClientSettings(s) {
   document.body.classList.toggle('reduce-motion', !!s.reduceMotion);
 }
 
+let overlayStartedAt = Infinity;
+let choiceListKey = null;
+
 function overlayChoices(s) {
   const host = document.getElementById('overlay-devices');
-  const devices = Object.values(state.saved).filter(d => !d.hidden &&
-    (!s.overlayControllers || d.id.startsWith('xinput:') || deviceIconName(d) === 'controller'));
-  host.parentElement.hidden = !devices.length;
+  const devices = activeOverlayDevices(state.saved, s, overlayStartedAt);
+  const key = JSON.stringify(devices.map(d => [d.id, d.customName, d.product]));
+  // Frequent readings should not interrupt a click or discard keyboard focus.
+  if (key === choiceListKey) {
+    host.querySelectorAll('input').forEach((box, index) => {
+      box.checked = !s.overlayExcluded?.includes(devices[index].id);
+    });
+    return;
+  }
+  choiceListKey = key;
+  document.getElementById('overlay-device-hint').hidden = !devices.length;
+  document.getElementById('overlay-device-empty').hidden = !!devices.length;
+  host.hidden = !devices.length;
   host.replaceChildren(...devices.map(d => {
     const label = document.createElement('label');
     label.setAttribute('data-no-translate', '');
@@ -844,7 +858,8 @@ function overlayChoices(s) {
       const excluded = new Set(currentSettings.overlayExcluded);
       if (box.checked) excluded.delete(d.id);
       else excluded.add(d.id);
-      updateSetting('overlayExcluded', [...excluded]);
+      currentSettings.overlayExcluded = [...excluded];
+      updateSetting('overlayExcluded', currentSettings.overlayExcluded);
     });
     label.append(box, d.customName || d.product || d.id);
     return label;
@@ -854,6 +869,10 @@ function overlayChoices(s) {
 async function showOverlayStatus(s) {
   const message = document.getElementById('overlay-warning');
   const status = await window.batteryHub.overlayStatus?.();
+  if (overlayStartedAt === Infinity) {
+    overlayStartedAt = status?.startedAt ?? 0;
+    overlayChoices(currentSettings);
+  }
   message.textContent = !status || !s.overlayEnabled ? '' :
     s.overlayShortcut && !status.shortcutActive ? 'Shortcut unavailable.' :
     status.gameFailed ? 'Fullscreen detection unavailable.' : '';

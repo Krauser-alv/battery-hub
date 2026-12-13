@@ -847,4 +847,4 @@ body.reduce-motion .device-card::after { display: none; } /* no cursor-tracked g
 #overlay-devices label { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px;
   background: var(--hover-fill); font-size: 12px; max-width: 100%; overflow-wrap: anywhere; cursor: pointer; }
 #overlay-devices input { margin: 0; accent-color: var(--accent); }
-#overlay-warning[hidden], .overlay-choice[hidden] { display: none; }
+#overlay-warning[hidden], #overlay-devices[hidden], #overlay-device-empty[hidden], #overlay-device-hint[hidden] { display: none; }

@@ -1,15 +1,13 @@
+const { activeOverlayDevices } = require('../renderer/overlay-devices');
 const { deviceIconName } = require('../renderer/icons');
 
 function rowsFor(devices, settings, startedAt) {
   const rows = [];
-  for (const d of Object.values(devices)) {
-    // A saved online flag can outlive both the process and the connection.
-    if (settings.overlayExcluded?.includes(d.id) || d.hidden || d.online !== true || d.lastError || !(d.lastReadingAt >= startedAt)) continue;
-    const level = d.lastReading?.capacity;
-    if (!Number.isFinite(level) || level < 0 || level > 100) continue;
+  for (const d of activeOverlayDevices(devices, settings, startedAt)) {
+    if (settings.overlayExcluded?.includes(d.id)) continue;
+    const level = d.lastReading.capacity;
     const approximate = d.id.startsWith('xinput:');
     const icon = approximate ? 'controller' : deviceIconName(d);
-    if (settings.overlayControllers && icon !== 'controller') continue;
     const charging = !!d.lastReading.charging;
     rows.push({
       icon, name: d.customName || d.product || 'Device', level, approximate, charging,

@@ -232,6 +232,8 @@
             <div id="overlay-warning" class="settings-row settings-hint" role="status" hidden></div>
             <div class="settings-row overlay-choice" data-depends="overlayEnabled">
               <span class="settings-title">Devices in the overlay</span>
+              <span class="settings-hint" id="overlay-device-hint">Only active devices appear here. Your choices are saved when they disconnect.</span>
+              <span class="settings-hint" id="overlay-device-empty" role="status" hidden>No active devices match this filter.</span>
               <div id="overlay-devices"></div>
             </div>
             <div class="settings-row" data-depends="overlayEnabled">
@@ -540,6 +542,7 @@
   <script src="i18n-core.js"></script>
   <script src="i18n.js"></script>
   <script src="icons.js"></script>
+  <script src="overlay-devices.js"></script>
   <script src="estimate.js"></script>
   <script src="app.js"></script>
   <script src="detail.js"></script>

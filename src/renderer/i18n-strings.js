@@ -4,6 +4,8 @@
 // English. Loaded as a plain script in the windows and required in Node, like estimate.js.
 const BH_STRINGS = {
   ru: {
+    "Only active devices appear here. Your choices are saved when they disconnect.": "Здесь видны только активные устройства. При отключении выбор сохраняется.",
+    "No active devices match this filter.": "Нет активных устройств, соответствующих фильтру.",
     "Overlay style": "Стиль",
     "Compact view": "Компактный",
     "Detailed view": "Подробный",
@@ -297,6 +299,8 @@ const BH_STRINGS = {
     "Updates come from the Microsoft Store. Open it and check for updates.": "Обновления приходят из Microsoft Store. Откройте его и проверьте наличие обновлений.",
   },
   es: {
+    "Only active devices appear here. Your choices are saved when they disconnect.": "Solo aparecen los dispositivos activos. Tu selección se conserva al desconectarlos.",
+    "No active devices match this filter.": "No hay dispositivos activos que coincidan con este filtro.",
     "Overlay style": "Estilo",
     "Compact view": "Compacto",
     "Detailed view": "Detallado",
@@ -499,6 +503,8 @@ const BH_STRINGS = {
   },
 
   zh: {
+    "Only active devices appear here. Your choices are saved when they disconnect.": "仅显示活动设备。设备断开后会保留你的选择。",
+    "No active devices match this filter.": "没有符合此筛选条件的活动设备。",
     "Overlay style": "样式",
     "Compact view": "紧凑",
     "Detailed view": "详细",
@@ -701,6 +707,8 @@ const BH_STRINGS = {
   },
 
   he: {
+    "Only active devices appear here. Your choices are saved when they disconnect.": "רק מכשירים פעילים מוצגים כאן. הבחירה נשמרת גם לאחר ניתוק.",
+    "No active devices match this filter.": "אין מכשירים פעילים שתואמים למסנן.",
     "Overlay style": "סגנון",
     "Compact view": "קומפקטי",
     "Detailed view": "מפורט",
@@ -905,6 +913,8 @@ const BH_STRINGS = {
   // Português do Brasil. Termos do Windows em pt-BR (Configurações, Bandeja do sistema); avisos sem
   // depender do gênero do dispositivo; "receptor" para dongle.
   pt: {
+    "Only active devices appear here. Your choices are saved when they disconnect.": "Apenas dispositivos ativos aparecem aqui. Suas escolhas são mantidas quando eles se desconectam.",
+    "No active devices match this filter.": "Nenhum dispositivo ativo corresponde a este filtro.",
     "Overlay style": "Estilo",
     "Compact view": "Compacto",
     "Detailed view": "Detalhado",

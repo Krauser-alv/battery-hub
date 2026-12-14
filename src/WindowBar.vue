@@ -3,11 +3,11 @@ import {computed,onMounted,onUnmounted,ref} from 'vue'
 import {isTauri} from '@tauri-apps/api/core'
 import {getCurrentWindow} from '@tauri-apps/api/window'
 import {Copy,Minus,Square,X} from 'lucide-vue-next'
-import voltIcon from '../src-tauri/icons/icon.ico'
+import {appName} from './model.js'
 
 const emit=defineEmits(['error'])
 const windowHandle=isTauri()?getCurrentWindow():null
-const title=import.meta.env.DEV?'Volt (pruebas)':'Volt'
+const title=import.meta.env.DEV?appName+' (pruebas)':appName
 const maximized=ref(false)
 const maximizeLabel=computed(()=>maximized.value?'Restaurar':'Maximizar')
 let unlisten,resizeTimer
@@ -35,7 +35,6 @@ onUnmounted(()=>{clearTimeout(resizeTimer);unlisten?.()})
 
 <template>
   <header class="window-bar" data-tauri-drag-region>
-    <img :src="voltIcon" alt="" draggable="false" data-tauri-drag-region/>
     <span data-tauri-drag-region>{{title}}</span>
     <div v-if="windowHandle" class="window-controls">
       <button type="button" title="Minimizar" aria-label="Minimizar" @click="control('minimize')"><Minus :size="13"/></button>

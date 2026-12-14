@@ -1,3 +1,4 @@
+export const appName = 'Radar de Batería'
 export const labels = ['Crítica', 'Baja', 'Media', 'Completa']
 export const kinds = { controller:'Mando', mouse:'Mouse', keyboard:'Teclado', headset:'Audífonos', other:'Otro' }
 export const sources = { xinput:'XInput', bluetooth_windows:'Bluetooth de Windows', ble:'BLE Battery Service', windows_hid:'Mando HID de Windows', logitech_g733:'Receptor USB Logitech', manual:'Lectura manual', calibrated_hid:'HID calibrado', demo:'Ejemplo' }
@@ -40,9 +41,9 @@ export function levelText(level) {
   return level === 'wired' ? 'Por cable' : 'Sin lectura'
 }
 export function tone(row) {
+  if (row.level?.tier===0 || row.level?.percent<=20) return 'critical'
+  if (row.level?.tier===1 || row.level?.percent<=40) return 'low'
   if (row.charging) return 'charge'
-  if (row.level?.tier===0 || row.level?.percent<=5) return 'critical'
-  if (row.low || row.level?.tier===1) return 'low'
   return 'good'
 }
 export function selected(items,id,on) {
@@ -85,12 +86,4 @@ export function csv(points) {
   return ['Dispositivo,Nombre,Fuente,Sesión,Inicio UTC,Fin UTC,Tipo,Nivel,Cargando',
     ...points.map(p=>[p.device,p.name,p.source,p.session,new Date(p.at*1000).toISOString(),
       new Date(p.until*1000).toISOString(),p.kind,p.level,p.charging?'sí':'no'].map(cell).join(','))].join('\r\n')
-}
-export function download(filename,text,type) {
-  const url=URL.createObjectURL(new Blob([text],{type}))
-  const link=document.createElement('a')
-  link.href=url
-  link.download=filename
-  link.click()
-  setTimeout(()=>URL.revokeObjectURL(url),1000)
 }

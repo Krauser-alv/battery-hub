@@ -1,7 +1,7 @@
 <script setup>
 import {computed} from 'vue'
 import DeviceIcon from './DeviceIcon.vue'
-import {levelText} from './model.js'
+import {levelText,tone} from './model.js'
 const props=defineProps({rows:{type:Array,default:()=>[]},profile:Object,layout:Object,extra:{type:Number,default:0},opacity:{type:Number,default:100}})
 const styles=computed(()=>({
   '--widget-zoom':props.profile.size/100,
@@ -15,16 +15,11 @@ function caption(row) {
   if(row.level?.tier!==undefined) return `${prefix}≈${[5,35,65,100][row.level.tier]}%`
   return '↕'
 }
-function state(row) {
-  if (row.charging) return 'good'
-  if (row.low) return 'critical'
-  return (row.level?.percent ?? [5,35,65,100][row.level?.tier] ?? 100)<=40?'low':'good'
-}
 </script>
 
 <template>
   <div class="readings" :class="['style-'+profile.style, {horizontal:profile.horizontal, fixed:layout}]" :data-theme="profile.theme.mode" :style="styles">
-    <div v-for="row in rows" :key="row.id" class="reading" :data-tone="state(row)" :aria-label="row.name+', '+levelText(row.level)+(row.charging?', cargando':'')">
+    <div v-for="row in rows" :key="row.id" class="reading" :data-tone="tone(row)" :aria-label="row.name+', '+levelText(row.level)+(row.charging?', cargando':'')">
       <DeviceIcon :row="row" class="reading-icon"/>
       <span v-if="profile.style===1" class="reading-name" :title="row.name">{{row.name}}</span>
       <strong>{{caption(row)}}</strong>

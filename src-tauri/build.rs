@@ -1,4 +1,5 @@
 fn main() {
+    println!("cargo:rerun-if-changed=icons/icon.ico");
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
             "snapshot",
@@ -7,6 +8,7 @@ fn main() {
             "action",
             "history_view",
             "history_action",
+            "export_history_csv",
             "card_history",
         ]),
     ))

@@ -1,7 +1,10 @@
 use crate::geometry::{Rect, Screen};
 use std::{
+    ffi::OsString,
+    io::Write,
     mem::size_of,
-    path::Path,
+    os::windows::ffi::OsStringExt,
+    path::{Path, PathBuf},
     ptr::{null, null_mut},
 };
 use tauri::{AppHandle, WebviewWindow};
@@ -27,6 +30,10 @@ use windows_sys::Win32::{
         },
     },
     UI::{
+        Controls::Dialogs::{
+            CommDlgExtendedError, GetSaveFileNameW, OFN_EXPLORER, OFN_NOCHANGEDIR,
+            OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST, OPENFILENAMEW,
+        },
         Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey},
         Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass, ShellExecuteW},
         WindowsAndMessaging::{
@@ -49,6 +56,61 @@ fn from_wide(s: &[u16]) -> String {
 }
 pub fn hwnd(w: &WebviewWindow) -> Option<HWND> {
     w.hwnd().ok().map(|h| h.0.cast())
+}
+
+pub fn save_history_csv(window: &WebviewWindow, contents: &str) -> Result<bool, String> {
+    let title = wide("Exportar historial de batería");
+    let filter = wide("Archivo CSV (*.csv)\0*.csv\0");
+    let extension = wide("csv");
+    let filename = wide("Radar-de-Bateria-historial.csv");
+    let mut buffer = vec![0u16; 32768];
+    buffer[..filename.len()].copy_from_slice(&filename);
+    let mut dialog = OPENFILENAMEW {
+        lStructSize: size_of::<OPENFILENAMEW>() as u32,
+        hwndOwner: hwnd(window).unwrap_or(null_mut()),
+        lpstrFilter: filter.as_ptr(),
+        nFilterIndex: 1,
+        lpstrFile: buffer.as_mut_ptr(),
+        nMaxFile: buffer.len() as u32,
+        lpstrTitle: title.as_ptr(),
+        lpstrDefExt: extension.as_ptr(),
+        Flags: OFN_EXPLORER | OFN_NOCHANGEDIR | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST,
+        ..Default::default()
+    };
+    if unsafe { GetSaveFileNameW(&mut dialog) } == 0 {
+        let error = unsafe { CommDlgExtendedError() };
+        return if error == 0 {
+            Ok(false)
+        } else {
+            Err(format!(
+                "No se pudo abrir el diálogo de guardado ({error})."
+            ))
+        };
+    }
+    let length = buffer
+        .iter()
+        .position(|&unit| unit == 0)
+        .unwrap_or(buffer.len());
+    let path = PathBuf::from(OsString::from_wide(&buffer[..length]));
+    let temporary = path.with_file_name(format!(
+        ".radar-{}-{}.tmp",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    ));
+    let mut file = std::fs::File::create_new(&temporary)
+        .map_err(|e| format!("No se pudo guardar el CSV: {e}"))?;
+    let written = file
+        .write_all(contents.as_bytes())
+        .and_then(|_| file.sync_all());
+    drop(file);
+    if let Err(error) = written.and_then(|_| move_file(&temporary, &path)) {
+        let _ = std::fs::remove_file(&temporary);
+        return Err(format!("No se pudo guardar el CSV: {error}"));
+    }
+    Ok(true)
 }
 
 pub fn round_panel_corners(window: &WebviewWindow) {
@@ -442,7 +504,7 @@ pub fn startup_error(text: &str) {
         MessageBoxW(
             null_mut(),
             wide(text).as_ptr(),
-            wide("Volt").as_ptr(),
+            wide(crate::APP_NAME).as_ptr(),
             MB_OK | MB_ICONERROR,
         );
     }

@@ -1,5 +1,5 @@
 {
-  "productName": "Volt",
+  "productName": "Radar de Batería",
   "version": "0.5.0",
   "identifier": "dev.krauser.volt",
   "build": {
@@ -13,7 +13,7 @@
       {
         "label": "main",
         "create": false,
-        "title": "Volt",
+        "title": "Radar de Batería",
         "decorations": false,
         "width": 1120,
         "height": 780,

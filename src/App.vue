@@ -2,7 +2,7 @@
 import {computed,onMounted,onUnmounted,ref,watch} from 'vue'
 import {invoke,isTauri} from '@tauri-apps/api/core'
 import {getCurrentWebviewWindow} from '@tauri-apps/api/webviewWindow'
-import {ArrowLeft,BatteryLow,BatteryMedium,Bluetooth,ChevronDown,Clock3,LayoutGrid,Monitor,Move,Plus,RefreshCw,Settings2,X,Zap} from 'lucide-vue-next'
+import {ArrowLeft,BatteryLow,BatteryMedium,Bluetooth,ChevronDown,ChevronRight,Clock3,History as HistoryIcon,Monitor,Move,Plus,RefreshCw,Settings2,X,Zap} from 'lucide-vue-next'
 import Indicator from './Indicator.vue'
 import DeviceIcon from './DeviceIcon.vue'
 import DeviceIconPicker from './DeviceIconPicker.vue'
@@ -12,28 +12,38 @@ import SettingRow from './SettingRow.vue'
 import SwitchControl from './SwitchControl.vue'
 import SetupCalibration from './SetupCalibration.vue'
 import WindowBar from './WindowBar.vue'
-import {clone,defaults,labels,levelText,samples,selected,sources,tone} from './model.js'
+import {appName,clone,defaults,labels,levelText,samples,selected,sources,tone} from './model.js'
 
 const native=isTauri()
-const nav=[['devices','Dispositivos',LayoutGrid],['discover','Añadir dispositivo',Plus],['settings','Ajustes',Settings2]]
+const nav=[['devices','Dispositivos',BatteryMedium],['discover','Añadir dispositivo',Plus],['settings','Ajustes',Settings2]]
 const page=ref('devices')
 const settings=ref(defaults())
-const snapshot=ref({devices:[],inventory:[],overlay_devices:[],overlay_readable:[],rows:[],screens:[],demo:0,notices:[],searching:false,search_completed:0})
+const snapshot=ref({devices:[],known_devices:[],inventory:[],overlay_devices:[],overlay_readable:[],rows:[],screens:[],demo:0,notices:[],searching:false,search_completed:0})
 const ready=ref(!native),error=ref(''),notice=ref(''),searchPending=ref(false)
 const placementKey=ref('group'),historyRevision=ref(0),shortcutDraft=ref(settings.value.shortcut)
-const cardHistory=ref({}), clock=ref(Date.now()/1000), setup=ref(null), diagnostic=ref(false)
-const historyDevice=ref('')
+const cardHistory=ref(null), clock=ref(Date.now()/1000), setup=ref(null), diagnostic=ref(false)
+const historyDevice=ref(''),historyDays=ref(30),loadingCardHistory=ref(false)
 const batteryToast=ref(null)
 let revision=0,editVersion=0,savedVersion=0,hydrating=false,timer,unlisten,syncSequence=0,saveRequest,minuteTimer,clockTimer,toastTimer
+let cardHistoryRequest=0
 const profile=computed(()=>settings.value.profiles.find(p=>p.id===settings.value.active) ?? settings.value.profiles[0])
 const receiverOnly=device=>device.source==='logitech_g733' && device.level==='unknown'
 const tracked=id=>settings.value.tracked===null || settings.value.tracked.includes(id)
 const shownDevices=computed(()=>{
   const score=d=>d.level?.percent ?? [5,35,65,100][d.level?.tier] ?? 101
   const rank=new Map(settings.value.device_order.map((id,index)=>[id,index]))
-  return snapshot.value.devices.filter(d=>tracked(d.id) && !receiverOnly(d) && !settings.value.devices[d.id]?.hidden).sort((a,b)=>settings.value.manual_order
-    ? (rank.get(a.id)??256)-(rank.get(b.id)??256) : score(a)-score(b))
+  const devices=new Map((snapshot.value.known_devices??[]).map(d=>[d.id,{...d,level:'unknown',offline:true}]))
+  for(const device of snapshot.value.devices){
+    devices.set(device.id,receiverOnly(device)?{...device,offline:true}:device)
+  }
+  return [...devices.values()].filter(d=>tracked(d.id) && !settings.value.devices[d.id]?.hidden).sort((a,b)=>settings.value.manual_order
+    ? (rank.get(a.id)??256)-(rank.get(b.id)??256) : Number(!!a.offline)-Number(!!b.offline) || score(a)-score(b))
 })
+const deviceGroups=computed(()=>[
+  {id:'active',title:'Activos',devices:shownDevices.value.filter(device=>!device.offline)},
+  {id:'offline',title:'Desconectados',devices:shownDevices.value.filter(device=>device.offline)},
+].filter(group=>group.devices.length))
+const disconnectedCount=computed(()=>shownDevices.value.filter(device=>device.offline).length)
 const selectableDevices=computed(()=>{
   const ids=new Set(snapshot.value.overlay_devices)
   return snapshot.value.devices.filter(d=>ids.has(d.id) && !prefs(d.id).hidden)
@@ -42,7 +52,7 @@ const foundDevices=computed(()=>{
   const live=snapshot.value.devices
   const names=new Set(live.map(d=>d.name.toLowerCase()))
   return [
-    ...live.filter(d=>!tracked(d.id)||prefs(d.id).hidden||receiverOnly(d)).map(d=>({...d,supported:true})),
+    ...live.filter(d=>!tracked(d.id)||prefs(d.id).hidden).map(d=>({...d,supported:true})),
     ...snapshot.value.inventory.filter(d=>!names.has(d.name.toLowerCase())&&!tracked(d.id)),
   ]
 })
@@ -182,7 +192,16 @@ function name(device){return prefs(device.id).alias||device.name}
 function deviceOption(id,key,value){settings.value.devices[id]={...prefs(id),[key]:value}}
 async function refreshCards(){
   if(!native || page.value!=='devices' || !settings.value.history) return
-  try {cardHistory.value=await invoke('card_history')} catch {cardHistory.value={}}
+  const request=++cardHistoryRequest
+  loadingCardHistory.value=true
+  try {
+    const histories=await invoke('card_history')
+    if(request===cardHistoryRequest) cardHistory.value=histories
+  } catch {
+    if(request===cardHistoryRequest) cardHistory.value=null
+  } finally {
+    if(request===cardHistoryRequest) loadingCardHistory.value=false
+  }
 }
 function updated(device){
   const seconds=Math.max(0,Math.floor(clock.value-device.at))
@@ -201,7 +220,7 @@ function duration(minutes){
 }
 function runtime(device){
   if(device.charging || device.level==='wired' || device.source==='manual') return null
-  return settings.value.history?cardHistory.value[device.id]?.runtime:null
+  return settings.value.history?cardHistory.value?.charts?.[device.id]?.runtime:null
 }
 function runtimeLabel(device){
   const estimate=runtime(device)
@@ -210,12 +229,19 @@ function runtimeLabel(device){
   const low=duration(estimate.low_minutes), high=duration(estimate.high_minutes)
   return '≈ '+(low===high?low:low+' – '+high)
 }
+function historyUnavailable(id){
+  if(!settings.value.history) return 'El registro de lecturas está desactivado.'
+  if(!cardHistory.value?.last_readings) return loadingCardHistory.value?'Consultando lecturas guardadas…':'El historial local no está disponible.'
+  return Object.hasOwn(cardHistory.value.last_readings,id)?'':'Todavía no hay lecturas guardadas.'
+}
 function openHistory(id=''){
   historyDevice.value=id
+  const last=cardHistory.value?.last_readings?.[id]
+  historyDays.value=last && clock.value-last>30*86400?365:30
   page.value='history'
 }
 function sparkline(id){
-  const values=cardHistory.value[id]?.values
+  const values=cardHistory.value?.charts?.[id]?.values
   return values?.length>1?values.map((value,index)=>`${index*200/(values.length-1)},${26-value*.24}`).join(' '):''
 }
 function beginSetup(device){setup.value=device}
@@ -242,10 +268,15 @@ function changeManual(device,event){
 }
 async function checkDevice(){diagnostic.value=true;await search()}
 let draggedDevice=''
-function orderDevice(id,index){
-  const ids=shownDevices.value.map(device=>device.id)
+function orderDevice(id,target){
+  if(!target) return
+  const devices=shownDevices.value
+  const source=devices.find(device=>device.id===id)
+  if(!source || Boolean(source.offline)!==Boolean(target.offline)) return
+  const ids=devices.map(device=>device.id)
   const from=ids.indexOf(id)
-  if(from<0 || index<0 || index>=ids.length || from===index) return
+  const index=ids.indexOf(target.id)
+  if(index<0 || from===index) return
   ids.splice(from,1)
   ids.splice(index,0,id)
   settings.value.device_order=[...ids,...settings.value.device_order.filter(id=>!ids.includes(id))].slice(0,256)
@@ -261,7 +292,7 @@ function moveWidget(id,on){
 function chooseCorner(x,y){profile.value.positions[placementKey.value]={monitor:position.value.monitor,x:{[x]:16},y:{[y]:16}}}
 function setMonitor(monitor){profile.value.positions[placementKey.value]={...clone(position.value),monitor}}
 function resetPosition(){delete profile.value.positions[placementKey.value];notice.value='Posición restablecida.'}
-function gauge(device){
+function chargeWidth(device){
   if(typeof device.level?.percent === 'number') return device.level.percent
   if(typeof device.level?.tier === 'number') return (device.level.tier+1)*25
   return 0
@@ -277,81 +308,91 @@ function setNumber(object,key,event,min,max){
     <WindowBar @error="report"/>
     <aside class="sidebar">
       <nav aria-label="Secciones">
-        <button v-for="[id,title,icon] in nav" :key="id" :aria-current="page===id?'page':undefined" @click="page=id">
+        <button v-for="[id,title,icon] in nav" :key="id" :aria-current="(page===id || id==='devices' && page==='history')?'page':undefined" @click="page=id">
           <component :is="icon" :size="18"/>{{title}}
         </button>
       </nav>
     </aside>
     <main class="workspace">
-      <div class="view-content" :class="{'settings-content':page==='settings'}">
+      <div class="view-content" :class="{'settings-content':page==='settings','devices-content':page==='devices'}">
       <p v-if="error || snapshot.message" class="feedback error" role="alert">{{error || snapshot.message}}</p>
       <p v-if="notice" class="feedback" role="status">{{notice}}</p>
       <template v-if="page==='devices'">
-        <header class="view-heading">
+        <header class="view-heading devices-heading">
           <h1>Dispositivos</h1>
-          <button :disabled="!ready || searching" @click="search()"><RefreshCw :size="14" :class="{spinning:searching}"/> Actualizar</button>
+          <button type="button" class="device-action-button reading-refresh" :disabled="!ready || searching" @click="search()"><RefreshCw :size="15" :class="{spinning:searching}"/><span role="status">{{searching?'Actualizando…':'Actualizar lecturas'}}</span></button>
+          <p v-if="shownDevices.length" class="devices-count">{{shownDevices.length === 1 ? '1 dispositivo en seguimiento' : shownDevices.length+' dispositivos en seguimiento'}}<template v-if="disconnectedCount"> · {{disconnectedCount}} {{disconnectedCount===1?'desconectado':'desconectados'}}</template></p>
+          <dl class="reading-cadence" aria-label="Intervalo de consulta">
+            <div><dt>Dispositivos</dt><dd>cada {{settings.poll_devices_secs}} s</dd></div>
+            <div><dt><span class="reading-cadence-separator" aria-hidden="true">·</span>Mandos XInput</dt><dd>cada {{settings.poll_secs}} s</dd></div>
+          </dl>
         </header>
 
-        <div v-if="!shownDevices.length" class="empty">
-          <span class="empty-icon"><BatteryMedium :size="42" :stroke-width="1.2"/></span>
+        <div v-if="!shownDevices.length" class="empty devices-empty">
           <h2>{{searching?'Buscando dispositivos…':'Aún no hay dispositivos'}}</h2>
-          <p>Ve a <button class="inline-link" @click="page='discover'">Añadir dispositivo</button> para empezar.</p>
+          <div class="actions" v-if="!searching">
+            <button class="button" type="button" @click="page='discover'"><Plus :size="15"/> Añadir dispositivo</button>
+          </div>
         </div>
-        <section v-else class="device-grid" :class="{'dense-grid':settings.compact_cards}" aria-label="Dispositivos detectados">
-          <details v-for="(device,index) in shownDevices" :key="device.id" class="device-card" :data-tone="tone(device)" :draggable="settings.manual_order"
-            @dragstart="draggedDevice=device.id" @dragend="draggedDevice=''" @dragover.prevent @drop.prevent="orderDevice(draggedDevice,index)">
-            <summary>
-              <span class="device-more" aria-hidden="true"><ChevronDown :size="17"/></span>
-              <span class="gauge-wrap">
-                <svg viewBox="0 0 120 120" class="gauge" aria-hidden="true">
-                  <circle class="gauge-track" cx="60" cy="60" r="52"/>
-                  <circle v-if="gauge(device)>0" class="gauge-fill" cx="60" cy="60" r="52" pathLength="100"
-                    :stroke-dasharray="gauge(device)+' 100'"/>
-                </svg>
-                <span class="gauge-value" :class="{word:device.level?.percent===undefined}">
-                  <Zap v-if="device.charging" :size="14"/>{{device.level?.percent===undefined?levelText(device.level):device.level.percent+'%'}}
+        <section v-for="group in deviceGroups" :key="group.id" class="device-group" :class="{'offline-group':group.id==='offline'}" :aria-labelledby="'devices-'+group.id">
+          <h2 :id="'devices-'+group.id" class="device-group-heading"><i aria-hidden="true"></i>{{group.title}}</h2>
+          <div class="device-grid" :class="{'dense-grid':settings.compact_cards}">
+            <details v-for="(device,index) in group.devices" :key="device.id" class="device-card" :class="{'device-offline':device.offline}" :data-tone="device.offline?undefined:tone(device)" :draggable="settings.manual_order"
+              @dragstart="draggedDevice=device.id" @dragend="draggedDevice=''" @dragover.prevent @drop.prevent="orderDevice(draggedDevice,device)">
+              <summary class="device-card-summary">
+                <span class="card-title">
+                  <DeviceIconPicker :device="device" :name="name(device)" :model-value="prefs(device.id).icon" @update:model-value="deviceOption(device.id,'icon',$event)"/>
+                  <strong>{{name(device)}}</strong>
+                  <span class="device-more" aria-hidden="true"><ChevronDown :size="16"/></span>
                 </span>
-              </span>
-              <span class="card-title">
-                <DeviceIconPicker :device="device" :name="name(device)" :model-value="prefs(device.id).icon" @update:model-value="deviceOption(device.id,'icon',$event)"/>
-                <strong>{{name(device)}}</strong>
-              </span>
-              <small>{{device.charging?'Cargando':device.source==='manual'?'Lectura manual':updated(device)}}</small>
-              <div v-if="!device.charging && device.level!=='wired' && device.level!=='unknown' && device.source!=='manual'" class="device-runtime" :class="{'has-runtime':runtime(device)}"
-                :title="runtime(device) && (runtime(device).recent?'Estimación según la descarga reciente':'Estimación según varios ciclos de descarga')">
-                <Clock3 :size="14" aria-hidden="true"/>
-                <div><strong>{{runtimeLabel(device)}}</strong><small v-if="runtime(device)">Hasta {{runtime(device).target==='Crítica'?'nivel crítico':'el '+runtime(device).target}}</small></div>
-              </div>
-              <svg v-if="sparkline(device.id)" class="sparkline" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true"><polyline :points="sparkline(device.id)"/></svg>
-            </summary>
-            <div class="device-settings">
-              <label class="field">Nombre personalizado<input maxlength="80" :value="prefs(device.id).alias" :placeholder="device.name" @change="deviceOption(device.id,'alias',$event.target.value.trim())"/></label>
-              <div class="device-actions" v-if="settings.history && device.source!=='manual'">
-                <button type="button" @click="openHistory(device.id)">Ver historial</button>
-              </div>
-              <label v-if="device.source==='manual'" class="field">Nivel de batería (%)<input type="number" min="0" max="100" :value="device.level.percent" @change="changeManual(device,$event)"/></label>
-              <div v-if="settings.manual_order" class="actions">
-                <button class="button" :disabled="index===0" @click="orderDevice(device.id,index-1)">Subir</button>
-                <button class="button" :disabled="index===shownDevices.length-1" @click="orderDevice(device.id,index+1)">Bajar</button>
-              </div>
-              <label v-if="settings.history && settings.notify_stale" class="field">Aviso de lectura antigua
-                <select :value="prefs(device.id).stale_days ?? ''" @change="deviceOption(device.id,'stale_days',$event.target.value===''?null:Number($event.target.value))">
-                  <option value="">General</option><option value="0">Desactivado</option>
-                  <option v-for="days in 14" :key="days" :value="days">{{days}} d</option>
-                </select>
-              </label>
-              <details class="advanced device-options">
-                <summary>Más opciones <ChevronDown :size="14"/></summary>
-                <label v-if="snapshot.overlay_readable.includes(device.id)" class="field">Aviso de batería baja
-                  <select v-if="device.level?.tier!==undefined" :value="prefs(device.id).threshold ?? ''" @change="setThreshold(device,$event.target.value)"><option value="">General</option><option v-for="(title,i) in labels" :key="title" :value="i">{{title}}</option></select>
-                  <input v-else type="number" min="0" max="100" placeholder="General" :value="prefs(device.id).threshold" @change="setThreshold(device,$event.target.value)"/>
+                <div v-if="!device.offline" class="charge-reading">
+                  <span class="charge-value" :class="{'text-level':device.level?.percent===undefined}">
+                    <Zap v-if="device.charging" :size="14"/>{{device.level?.percent===undefined?levelText(device.level):device.level.percent+'%'}}
+                  </span>
+                  <small>{{device.charging?'Cargando':device.source==='manual'?'Lectura manual':updated(device)}}</small>
+                </div>
+                <div v-if="device.level?.percent!==undefined || device.level?.tier!==undefined" class="charge-track" aria-hidden="true"><span :style="{width:chargeWidth(device)+'%'}"></span></div>
+                <div v-if="!device.offline && !device.charging && device.level!=='wired' && device.level!=='unknown' && device.source!=='manual'" class="device-runtime" :class="{'has-runtime':runtime(device)}"
+                  :title="runtime(device) && (runtime(device).recent?'Estimación según la descarga reciente':'Estimación según varios ciclos de descarga')">
+                  <Clock3 :size="14" aria-hidden="true"/>
+                  <div><strong>{{runtimeLabel(device)}}</strong><small v-if="runtime(device)">Hasta {{runtime(device).target==='Crítica'?'nivel crítico':'el '+runtime(device).target}}</small></div>
+                </div>
+              </summary>
+              <div class="device-settings">
+                <label class="field">Nombre personalizado<input maxlength="80" :value="prefs(device.id).alias" :placeholder="device.name" @change="deviceOption(device.id,'alias',$event.target.value.trim())"/></label>
+                <div class="device-actions" v-if="device.source!=='manual'">
+                  <button type="button" class="device-action-button card-history-button" :disabled="Boolean(historyUnavailable(device.id))"
+                    :aria-describedby="historyUnavailable(device.id)?'history-unavailable-'+device.id:undefined" @click="openHistory(device.id)">
+                    <HistoryIcon :size="15" aria-hidden="true"/> Ver historial
+                    <ChevronRight v-if="!historyUnavailable(device.id)" class="card-history-arrow" :size="15" aria-hidden="true"/>
+                  </button>
+                  <small v-if="historyUnavailable(device.id)" :id="'history-unavailable-'+device.id">{{historyUnavailable(device.id)}}</small>
+                </div>
+                <svg v-if="settings.history && sparkline(device.id)" class="sparkline" viewBox="0 0 200 28" preserveAspectRatio="none" role="img" aria-label="Tendencia reciente de batería"><polyline :points="sparkline(device.id)"/></svg>
+                <label v-if="device.source==='manual'" class="field">Nivel de batería (%)<input type="number" min="0" max="100" :value="device.level.percent" @change="changeManual(device,$event)"/></label>
+                <div v-if="settings.manual_order" class="actions">
+                  <button class="button" :disabled="index===0" @click="orderDevice(device.id,group.devices[index-1])">Subir</button>
+                  <button class="button" :disabled="index===group.devices.length-1" @click="orderDevice(device.id,group.devices[index+1])">Bajar</button>
+                </div>
+                <label v-if="settings.history && settings.notify_stale" class="field">Aviso de lectura antigua
+                  <select :value="prefs(device.id).stale_days ?? ''" @change="deviceOption(device.id,'stale_days',$event.target.value===''?null:Number($event.target.value))">
+                    <option value="">General</option><option value="0">Desactivado</option>
+                    <option v-for="days in 14" :key="days" :value="days">{{days}} d</option>
+                  </select>
                 </label>
-                <button type="button" class="button" @click="deviceOption(device.id,'hidden',true)">Ocultar dispositivo</button>
-              </details>
-            </div>
-          </details>
+                <details v-if="!device.offline && snapshot.overlay_readable.includes(device.id)" class="advanced device-options">
+                  <summary>Más opciones <ChevronDown :size="14"/></summary>
+                  <label class="field">Aviso de batería baja
+                    <select v-if="device.level?.tier!==undefined" :value="prefs(device.id).threshold ?? ''" @change="setThreshold(device,$event.target.value)"><option value="">General</option><option v-for="(title,i) in labels" :key="title" :value="i">{{title}}</option></select>
+                    <input v-else type="number" min="0" max="100" placeholder="General" :value="prefs(device.id).threshold" @change="setThreshold(device,$event.target.value)"/>
+                  </label>
+                  <button type="button" class="button hide-device" @click="deviceOption(device.id,'hidden',true)">Ocultar dispositivo</button>
+                </details>
+                <button v-else type="button" class="button hide-device" @click="deviceOption(device.id,'hidden',true)">Ocultar dispositivo</button>
+              </div>
+            </details>
+          </div>
         </section>
-
       </template>
 
       <template v-else-if="page==='discover'">
@@ -383,7 +424,7 @@ function setNumber(object,key,event,min,max){
 
       <template v-else-if="page==='history'">
         <header class="view-heading"><h1>Historial</h1></header>
-        <History :native="native" :enabled="settings.history" :on-error="report" :revision="historyRevision" :initial-device="historyDevice"/>
+        <History :native="native" :enabled="settings.history" :on-error="report" :revision="historyRevision" :initial-device="historyDevice" :initial-days="historyDays"/>
       </template>
 
       <template v-else>
@@ -396,14 +437,14 @@ function setNumber(object,key,event,min,max){
           <SettingRow title="Tema" hint="Igual que el sistema o un modo fijo.">
             <Segmented v-model="profile.theme.mode" label="Tema" :options="[['system','Sistema'],['light','Claro'],['dark','Oscuro']]"/>
           </SettingRow>
-          <SettingRow title="Idioma" hint="Idioma de la interfaz de Volt."><span class="locale-value" lang="es">Español</span></SettingRow>
+          <SettingRow title="Idioma" hint="Idioma de la interfaz."><span class="locale-value" lang="es">Español</span></SettingRow>
           <SettingRow title="Tamaño de las tarjetas" hint="Tarjetas detalladas o una cuadrícula compacta.">
             <Segmented v-model="settings.compact_cards" label="Tamaño de las tarjetas" :options="[[false,'Detalladas'],[true,'Compactas']]"/>
           </SettingRow>
           <SettingRow title="Orden de los dispositivos" hint="Primero los más urgentes, o arrastra las tarjetas a tu orden.">
             <Segmented v-model="settings.manual_order" label="Orden de los dispositivos" :options="[[false,'Más urgentes'],[true,'Mi orden']]"/>
           </SettingRow>
-          <SettingRow title="Reducir animaciones" hint="Quita el movimiento y los efectos al pasar el ratón.">
+          <SettingRow title="Reducir animaciones" hint="Desactiva las transiciones y el resaltado al pasar el ratón.">
             <SwitchControl v-model="settings.reduce_motion" label="Reducir animaciones"/>
           </SettingRow>
         </section>
@@ -507,7 +548,7 @@ function setNumber(object,key,event,min,max){
 
         <h2 class="group-label">Inicio</h2>
         <section class="card settings-card">
-          <SettingRow title="Abrir al iniciar sesión" hint="Abre Volt al iniciar Windows."><SwitchControl v-model="settings.startup" label="Abrir al iniciar sesión"/></SettingRow>
+          <SettingRow title="Abrir al iniciar sesión" hint="Abre la aplicación al iniciar Windows."><SwitchControl v-model="settings.startup" label="Abrir al iniciar sesión"/></SettingRow>
           <SettingRow title="Iniciar minimizado" hint="Empieza en la bandeja, sin ventana." :disabled="!settings.startup"><SwitchControl v-model="settings.startup_minimized" label="Iniciar minimizado" :disabled="!settings.startup"/></SettingRow>
           <SettingRow title="Seguir al cerrar la ventana" hint="Mantiene el indicador y las lecturas activos en segundo plano."><SwitchControl v-model="settings.tray_close" label="Seguir al cerrar la ventana"/></SettingRow>
         </section>
@@ -548,13 +589,15 @@ function setNumber(object,key,event,min,max){
           </details>
         </section>
 
-        <h2 class="group-label">Acerca de</h2>
-        <section class="card settings-card about">
-          <SettingRow title="Volt" :hint="'Versión '+(snapshot.diagnostic?.version || '0.5.0')"><BatteryMedium :size="27"/></SettingRow>
-        </section>
-        <div v-if="native" class="settings-footer"><button @click="action('quit')">Salir de Volt</button></div>
         </div>
         </div>
+        <footer class="settings-footer">
+          <div>
+            <h2>Acerca de</h2>
+            <p>{{appName}} · Versión {{snapshot.diagnostic?.version || '0.5.0'}}</p>
+          </div>
+          <button v-if="native" @click="action('quit')">Salir de {{appName}}</button>
+        </footer>
       </template>
       </div>
     </main>

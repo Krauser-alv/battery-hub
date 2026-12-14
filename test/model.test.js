@@ -22,7 +22,13 @@ test('Xbox critical, zero percent, cable, and unknown are distinct',()=>{
   assert.equal(levelText({percent:0}),'0 %')
   assert.equal(levelText('wired'),'Por cable')
   assert.equal(levelText('unknown'),'Sin lectura')
-  assert.equal(tone({level:{percent:0},charging:true}),'charge')
+})
+test('battery colors include the 20 and 40 percent boundaries',()=>{
+  for(const [percent,color] of [[0,'critical'],[20,'critical'],[21,'low'],[40,'low'],[41,'good']]){
+    assert.equal(tone({level:{percent}}),color)
+  }
+  assert.equal(tone({level:{percent:20},charging:true}),'critical')
+  assert.equal(tone({level:{percent:75},charging:true}),'charge')
 })
 test('versioned themes round-trip and reject injected or unknown fields',()=>{
   assert.deepEqual(parseTheme(JSON.stringify(defaultTheme)),defaultTheme)

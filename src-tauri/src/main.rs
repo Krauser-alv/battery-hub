@@ -9,7 +9,7 @@ mod hud;
 mod native;
 mod storage;
 
-use domain::{Axis, Device, Placement, Profile, Settings};
+use domain::{Axis, Device, KnownDevice, Placement, Profile, Settings};
 use geometry::{Layout, Rect, Screen};
 use history::{History, HistoryView};
 use serde::{Deserialize, Serialize};
@@ -27,6 +27,8 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, State, WebviewWindow, WebviewWindowBuilder,
 };
+
+const APP_NAME: &str = "Radar de Batería";
 
 pub fn now() -> u64 {
     SystemTime::now()
@@ -82,6 +84,7 @@ struct Model {
     screens: Vec<Screen>,
     pads: Vec<Device>,
     other: Vec<Device>,
+    known_devices: BTreeMap<String, KnownDevice>,
     low: BTreeSet<String>,
     edit: Option<Instant>,
     drag: Option<Drag>,
@@ -118,6 +121,25 @@ impl Model {
     }
     fn readings(&self) -> Vec<Device> {
         devices::merge(self.pads.clone(), &self.other)
+    }
+    fn remember_devices(&mut self, readings: &[Device]) {
+        for device in readings {
+            if self.settings.tracks(&device.id) {
+                self.remember_device(device.into());
+            }
+        }
+    }
+    fn remember_device(&mut self, entry: KnownDevice) {
+        if self.known_devices.get(&entry.id) == Some(&entry) {
+            return;
+        }
+        if let Some(db) = &self.history {
+            if let Err(error) = db.remember_device(&entry) {
+                self.message = Some(format!("No se pudo guardar el dispositivo: {error}"));
+                return;
+            }
+        }
+        self.known_devices.insert(entry.id.clone(), entry);
     }
     fn update_alerts(&mut self) {
         let mut next = BTreeSet::new();
@@ -384,9 +406,9 @@ fn changed(app: &AppHandle) {
 }
 fn app_title() -> &'static str {
     if tauri::is_dev() {
-        "Volt (pruebas)"
+        "Radar de Batería (pruebas)"
     } else {
-        "Volt"
+        APP_NAME
     }
 }
 pub fn show_panel(app: &AppHandle) {
@@ -425,7 +447,7 @@ pub fn show_panel(app: &AppHandle) {
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || match window {
             Ok(_) => show_panel(&handle),
-            Err(e) => native::startup_error(&format!("Volt no pudo abrir el panel. {e}")),
+            Err(e) => native::startup_error(&format!("{APP_NAME} no pudo abrir el panel. {e}")),
         });
     });
 }
@@ -463,7 +485,7 @@ pub fn resume(app: &AppHandle) {
         m.other.clear();
         m.low.clear();
         if let Some(h) = m.history.as_mut() {
-            h.split(None);
+            h.reset_sessions();
         }
         state.refresh.store(true, Ordering::Relaxed);
         state.scan.store(true, Ordering::Relaxed);
@@ -491,6 +513,7 @@ struct Snapshot {
     settings: Settings,
     revision: u64,
     devices: Vec<Device>,
+    known_devices: Vec<KnownDevice>,
     inventory: Vec<headsets::DiscoveredHid>,
     overlay_devices: Vec<String>,
     overlay_readable: Vec<String>,
@@ -546,6 +569,12 @@ fn snapshot(state: State<Shared>) -> Snapshot {
         settings: m.settings.clone(),
         revision: m.revision,
         devices,
+        known_devices: m
+            .known_devices
+            .values()
+            .filter(|device| m.settings.tracks(&device.id))
+            .cloned()
+            .collect(),
         inventory: m.inventory.clone(),
         overlay_devices,
         overlay_readable,
@@ -630,10 +659,30 @@ fn preferences(
         }
         if !m.settings.history {
             if let Some(h) = m.history.as_mut() {
-                h.split(None);
+                h.reset_sessions();
             }
         }
         m.message = None;
+        if m.settings.tracked != old.tracked {
+            let devices = m.readings();
+            m.remember_devices(&devices);
+        }
+        if m.settings.calibrated_devices != old.calibrated_devices {
+            let calibrated: Vec<_> = m
+                .settings
+                .calibrated_devices
+                .iter()
+                .filter(|(id, _)| m.settings.tracks(id))
+                .map(|(id, p)| KnownDevice {
+                    id: id.clone(),
+                    name: p.name.clone(),
+                    category: p.category.clone(),
+                })
+                .collect();
+            for device in calibrated {
+                m.remember_device(device);
+            }
+        }
         m.update_alerts();
         m.revision
     };
@@ -806,20 +855,36 @@ fn history_view(
     )
 }
 
+#[tauri::command]
+fn export_history_csv(window: WebviewWindow, contents: String) -> Result<bool, String> {
+    native::save_history_csv(&window, &contents)
+}
+
 #[derive(Serialize)]
 struct CardHistory {
     values: Vec<u8>,
     runtime: Option<history::BatteryTime>,
 }
 
+#[derive(Serialize)]
+struct CardHistories {
+    last_readings: BTreeMap<String, u64>,
+    charts: BTreeMap<String, CardHistory>,
+}
+
 #[tauri::command]
-fn card_history(state: State<Shared>) -> BTreeMap<String, CardHistory> {
+fn card_history(state: State<Shared>) -> Result<CardHistories, String> {
     let m = state.model.lock().unwrap();
-    let Some(db) = m.history.as_ref().filter(|_| m.settings.history) else {
-        return BTreeMap::new();
-    };
+    let db = m.history.as_ref().ok_or("Historial no disponible.")?;
+    let last_readings = db
+        .latest_devices()?
+        .into_iter()
+        .filter(|(id, _, _)| m.settings.tracks(id))
+        .map(|(id, _, last)| (id, last))
+        .collect();
     let since = now().saturating_sub(30 * 86400);
-    m.readings()
+    let charts = m
+        .readings()
         .into_iter()
         .filter(|device| m.settings.tracks(&device.id))
         .take(24)
@@ -842,7 +907,11 @@ fn card_history(state: State<Shared>) -> BTreeMap<String, CardHistory> {
             let runtime = data.battery_time(&device);
             Some((device.id, CardHistory { values, runtime }))
         })
-        .collect()
+        .collect();
+    Ok(CardHistories {
+        last_readings,
+        charts,
+    })
 }
 #[tauri::command]
 fn history_action(
@@ -851,11 +920,17 @@ fn history_action(
     device: Option<String>,
 ) -> Result<(), String> {
     let mut m = state.model.lock().unwrap();
+    if kind == "split" && !m.settings.history {
+        return Err("Activa el registro de lecturas para iniciar una sesión nueva.".into());
+    }
     let db = m.history.as_mut().ok_or("Historial no disponible.")?;
     match kind.as_str() {
         "clear" => db.clear(device.as_deref()),
-        "split" if device.is_some() => {
-            db.split(device.as_deref());
+        "split" => {
+            let device = device
+                .as_deref()
+                .ok_or("Elige un dispositivo para registrar el cambio.")?;
+            db.split_next(device);
             Ok(())
         }
         _ => Err("Acción desconocida.".into()),
@@ -864,8 +939,9 @@ fn history_action(
 
 fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::new(app)?;
+    let open = format!("Abrir {APP_NAME}");
     for (id, title) in [
-        ("panel", "Abrir Volt"),
+        ("panel", open.as_str()),
         ("toggle", "Mostrar u ocultar indicador"),
         ("edit", "Mover indicador"),
     ] {
@@ -874,7 +950,7 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     menu.append(&MenuItem::with_id(
         app,
         "quit",
-        "Salir de Volt",
+        format!("Salir de {APP_NAME}"),
         true,
         None::<&str>,
     )?)?;
@@ -1047,6 +1123,7 @@ fn workers(app: &AppHandle) {
                     .into_iter()
                     .filter(|d| m.settings.tracks(&d.id))
                     .collect();
+                m.remember_devices(&devices);
                 if m.settings.history {
                     let retention = m.settings.retention;
                     if let Some(db) = m.history.as_mut() {
@@ -1101,7 +1178,8 @@ fn main() {
             migrate,
             action,
             history_view,
-            history_action
+            history_action,
+            export_history_csv
         ])
         .setup(move |app| {
             let portable = std::env::args().any(|argument| argument == "--portable");
@@ -1136,6 +1214,30 @@ fn main() {
                 message = Some(e);
             }
             app.manage(host);
+            let mut known_devices: BTreeMap<_, _> = history
+                .as_ref()
+                .and_then(|db| db.known_devices().ok())
+                .unwrap_or_default()
+                .into_iter()
+                .map(|device| (device.id.clone(), device))
+                .collect();
+            if let Some(db) = &history {
+                for (id, name, _) in db.latest_devices().unwrap_or_default() {
+                    if !settings.tracks(&id) || known_devices.contains_key(&id) {
+                        continue;
+                    }
+                    let category = devices::category(&name).to_owned();
+                    let entry = KnownDevice {
+                        id: id.clone(),
+                        name,
+                        category,
+                    };
+                    if let Err(error) = db.remember_device(&entry) {
+                        message = Some(format!("No se pudo recuperar un dispositivo: {error}"));
+                    }
+                    known_devices.insert(id, entry);
+                }
+            }
             let model = Model {
                 dir,
                 settings,
@@ -1143,6 +1245,7 @@ fn main() {
                 screens: native::screens(app.handle()),
                 pads: Vec::new(),
                 other: Vec::new(),
+                known_devices,
                 low: BTreeSet::new(),
                 edit: None,
                 drag: None,
@@ -1238,6 +1341,6 @@ fn main() {
             }
             _ => {}
         }),
-        Err(e) => native::startup_error(&format!("Volt no pudo iniciar. {e}")),
+        Err(e) => native::startup_error(&format!("{APP_NAME} no pudo iniciar. {e}")),
     }
 }

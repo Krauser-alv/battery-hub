@@ -1,4 +1,4 @@
-use crate::domain::{Device, Level};
+use crate::domain::{Device, KnownDevice, Level};
 use crate::{domain::Settings, storage};
 use serde::Serialize;
 use std::{
@@ -101,6 +101,7 @@ struct Active {
     session: i64,
     sample: Device,
     seen: u64,
+    split_next: bool,
 }
 pub struct History {
     db: *mut c_void,
@@ -135,6 +136,7 @@ impl History {
             session INTEGER NOT NULL, at INTEGER NOT NULL, until INTEGER NOT NULL, kind TEXT NOT NULL, level INTEGER NOT NULL, charging INTEGER NOT NULL);
             CREATE INDEX IF NOT EXISTS readings_device_time ON readings(device, at);
             CREATE INDEX IF NOT EXISTS readings_time ON readings(at);
+            CREATE TABLE IF NOT EXISTS device_catalog (id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS preferences (id INTEGER PRIMARY KEY CHECK(id=1), json TEXT NOT NULL);")?;
         history.seq = history
             .query("SELECT COALESCE(MAX(id),0) FROM readings")?
@@ -233,7 +235,8 @@ impl History {
                 _ => continue,
             };
             let continuous = previous.filter(|a| {
-                d.at.saturating_sub(a.seen) <= 65
+                !a.split_next
+                    && d.at.saturating_sub(a.seen) <= 65
                     && d.source == a.sample.source
                     && d.charging == a.sample.charging
                     && d.level.score() <= a.sample.level.score()
@@ -271,24 +274,31 @@ impl History {
                     session,
                     sample: d.clone(),
                     seen: d.at,
+                    split_next: false,
                 },
             );
         }
         Ok(())
     }
-    pub fn split(&mut self, id: Option<&str>) {
-        if let Some(id) = id {
-            self.active.remove(id);
-        } else {
-            self.active.clear();
+    pub fn split_next(&mut self, id: &str) {
+        if let Some(active) = self.active.get_mut(id) {
+            active.split_next = true;
         }
+    }
+    pub fn reset_sessions(&mut self) {
+        self.active.clear();
     }
     pub fn clear(&mut self, id: Option<&str>) -> Result<(), String> {
         match id {
-            Some(id) => self.query(&format!("DELETE FROM readings WHERE device={}", quote(id)))?,
-            None => self.query("DELETE FROM readings")?,
-        };
-        self.split(id);
+            Some(id) => {
+                self.query(&format!("DELETE FROM readings WHERE device={}", quote(id)))?;
+                self.active.remove(id);
+            }
+            None => {
+                self.query("DELETE FROM readings")?;
+                self.reset_sessions();
+            }
+        }
         Ok(())
     }
     pub fn latest_devices(&self) -> Result<Vec<(String, String, u64)>, String> {
@@ -297,6 +307,28 @@ impl History {
             .into_iter()
             .filter_map(|row| Some((row[0].clone(), row[1].clone(), row[2].parse().ok()?)))
             .collect())
+    }
+
+    pub fn known_devices(&self) -> Result<Vec<KnownDevice>, String> {
+        Ok(self
+            .query("SELECT id,name,category FROM device_catalog")?
+            .into_iter()
+            .filter_map(|row| {
+                let [id, name, category] = <[String; 3]>::try_from(row).ok()?;
+                Some(KnownDevice { id, name, category })
+            })
+            .collect())
+    }
+
+    pub fn remember_device(&self, device: &KnownDevice) -> Result<(), String> {
+        self.query(&format!(
+            "INSERT INTO device_catalog (id,name,category) VALUES ({},{},{}) \
+             ON CONFLICT(id) DO UPDATE SET name=excluded.name,category=excluded.category",
+            quote(&device.id),
+            quote(&device.name),
+            quote(&device.category)
+        ))
+        .map(|_| ())
     }
 
     pub fn view(&self, device: Option<&str>, since: u64) -> Result<HistoryView, String> {
@@ -341,6 +373,7 @@ impl History {
             / 3600.0;
         let estimate = device
             .and_then(|id| self.active.get(id))
+            .filter(|active| !active.split_next)
             .and_then(|active| {
                 predict(&points)
                     .filter(|_| points.last().is_some_and(|p| p.session == active.session))
@@ -658,6 +691,47 @@ mod tests {
         assert_eq!(view.points[0].until, 105);
         db.clear(Some("real")).unwrap();
         assert!(db.view(None, 0).unwrap().points.is_empty());
+    }
+
+    #[test]
+    fn battery_replacement_splits_on_the_next_fresh_reading() {
+        let mut db = History::open(Path::new(":memory:")).unwrap();
+        let mut device = Device {
+            id: "pad".into(),
+            name: "Mando".into(),
+            source: "xinput".into(),
+            category: "controller".into(),
+            connection: "wireless".into(),
+            level: Level::Tier(2),
+            charging: false,
+            at: 100,
+        };
+        db.record(std::slice::from_ref(&device), 100, 90).unwrap();
+        db.split_next(&device.id);
+        db.record(std::slice::from_ref(&device), 110, 90).unwrap();
+        assert_eq!(db.view(Some(&device.id), 0).unwrap().sessions, 1);
+        device.at = 130;
+        db.record(std::slice::from_ref(&device), 130, 90).unwrap();
+        let view = db.view(Some(&device.id), 0).unwrap();
+        assert_eq!(view.sessions, 2);
+        assert_eq!(view.points[0].until, 100);
+        assert_eq!(view.points[1].at, 130);
+    }
+
+    #[test]
+    fn known_devices_survive_without_battery_readings() {
+        let mut db = History::open(Path::new(":memory:")).unwrap();
+        let mut device = KnownDevice {
+            id: "usb:headset".into(),
+            name: "L'équipe".into(),
+            category: "headset".into(),
+        };
+        db.remember_device(&device).unwrap();
+        device.name = "G733 Gaming Headset".into();
+        db.remember_device(&device).unwrap();
+        db.clear(None).unwrap();
+        assert!(db.latest_devices().unwrap().is_empty());
+        assert_eq!(db.known_devices().unwrap(), vec![device]);
     }
 
     #[test]

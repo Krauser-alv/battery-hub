@@ -34,6 +34,23 @@ pub struct Device {
     pub at: u64,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct KnownDevice {
+    pub id: String,
+    pub name: String,
+    pub category: String,
+}
+
+impl From<&Device> for KnownDevice {
+    fn from(device: &Device) -> Self {
+        Self {
+            id: device.id.clone(),
+            name: device.name.clone(),
+            category: device.category.clone(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct DeviceOptions {
@@ -53,7 +70,7 @@ pub struct ManualDevice {
     pub at: u64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HidCalibration {
     pub name: String,

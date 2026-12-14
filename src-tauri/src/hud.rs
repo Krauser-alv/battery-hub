@@ -129,7 +129,7 @@ impl Surface {
                     | WS_EX_TOOLWINDOW
                     | WS_EX_TOPMOST,
                 wide(CLASS).as_ptr(),
-                wide("Volt · Indicador").as_ptr(),
+                wide(&format!("{} · Indicador", crate::APP_NAME)).as_ptr(),
                 WS_POPUP,
                 0,
                 0,
@@ -242,7 +242,7 @@ impl Surface {
                         .join(", ");
                     SetWindowTextW(
                         window,
-                        wide(&format!("Volt · Indicador · {title}")).as_ptr(),
+                        wide(&format!("{} · Indicador · {title}", crate::APP_NAME)).as_ptr(),
                     );
                 }
                 if self.shown.is_none() {
@@ -594,8 +594,8 @@ fn render(canvas: &mut Canvas, paint: &Paint) -> io::Result<()> {
         let b = inset(cell, gap);
         let row = paint.rows.get(index);
         let color = match row {
-            Some(r) if !r.charging && r.low => colors.critical,
-            Some(r) if !r.charging && r.level.score() <= 40 => colors.low,
+            Some(r) if r.level.score() <= 20 => colors.critical,
+            Some(r) if r.level.score() <= 40 => colors.low,
             _ => colors.good,
         };
         let shape = Shape {

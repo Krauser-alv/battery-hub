@@ -1,0 +1,27 @@
+[
+  {
+    "Run": 1,
+    "Profile": "nuevo",
+    "ReadyMilliseconds": 3856
+  },
+  {
+    "Run": 2,
+    "Profile": "reutilizado",
+    "ReadyMilliseconds": 4912
+  },
+  {
+    "Run": 3,
+    "Profile": "reutilizado",
+    "ReadyMilliseconds": 6956
+  },
+  {
+    "Run": 4,
+    "Profile": "reutilizado",
+    "ReadyMilliseconds": 2348
+  },
+  {
+    "Run": 5,
+    "Profile": "reutilizado",
+    "ReadyMilliseconds": 2571
+  }
+]

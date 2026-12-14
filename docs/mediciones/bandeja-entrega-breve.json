@@ -1,0 +1,29 @@
+{
+  "Scenario": "idle-final-activation",
+  "Utc": "2026-12-13T04:37:32.8390612Z",
+  "OS": "Microsoft Windows NT 10.0.26300.0",
+  "Cpu": "Intel64 Family 6 Model 167 Stepping 1, GenuineIntel",
+  "LogicalProcessors": 16,
+  "Pid": 44144,
+  "WarmupSeconds": 0,
+  "Duration": 5.06,
+  "AvgCpuPct": 0.0,
+  "AvgPrivateMiB": 4.11,
+  "PeakPrivateMiB": 4.11,
+  "Samples": [
+    {
+      "Seconds": 0.03,
+      "ProcessCount": 1,
+      "WebView2Count": 0,
+      "PrivateMiB": 4.11,
+      "CpuPct": null
+    },
+    {
+      "Seconds": 5.06,
+      "ProcessCount": 1,
+      "WebView2Count": 0,
+      "PrivateMiB": 4.11,
+      "CpuPct": 0.0
+    }
+  ]
+}

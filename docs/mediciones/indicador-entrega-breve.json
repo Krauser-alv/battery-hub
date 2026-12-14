@@ -1,0 +1,29 @@
+{
+  "Scenario": "overlay-final-activation",
+  "Utc": "2026-12-13T04:37:32.0273564Z",
+  "OS": "Microsoft Windows NT 10.0.26300.0",
+  "Cpu": "Intel64 Family 6 Model 167 Stepping 1, GenuineIntel",
+  "LogicalProcessors": 16,
+  "Pid": 58484,
+  "WarmupSeconds": 0,
+  "Duration": 5.13,
+  "AvgCpuPct": 0.0,
+  "AvgPrivateMiB": 204.18,
+  "PeakPrivateMiB": 205.18,
+  "Samples": [
+    {
+      "Seconds": 0.07,
+      "ProcessCount": 7,
+      "WebView2Count": 6,
+      "PrivateMiB": 203.18,
+      "CpuPct": null
+    },
+    {
+      "Seconds": 5.13,
+      "ProcessCount": 7,
+      "WebView2Count": 6,
+      "PrivateMiB": 205.18,
+      "CpuPct": 0.0
+    }
+  ]
+}

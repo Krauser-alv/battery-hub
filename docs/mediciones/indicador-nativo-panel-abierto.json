@@ -1,0 +1,64 @@
+{
+  "Scenario": "Observación breve con panel abierto y cuatro dispositivos simulados",
+  "Utc": "2026-12-13T19:33:35.9518721Z",
+  "OS": "Microsoft Windows NT 10.0.26300.0",
+  "Cpu": "Intel64 Family 6 Model 167 Stepping 1, GenuineIntel",
+  "LogicalProcessors": 16,
+  "Pid": 24276,
+  "WarmupSeconds": 20,
+  "Duration": 30.11,
+  "AvgCpuPct": 0.0,
+  "AvgPrivateMiB": 201.99,
+  "PeakPrivateMiB": 203.48,
+  "Samples": [
+    {
+      "Seconds": 0.02,
+      "ProcessCount": 7,
+      "WebView2Count": 6,
+      "PrivateMiB": 203.48,
+      "CpuPct": null
+    },
+    {
+      "Seconds": 5.05,
+      "ProcessCount": 7,
+      "WebView2Count": 6,
+      "PrivateMiB": 202.92,
+      "CpuPct": 0.0
+    },
+    {
+      "Seconds": 10.08,
+      "ProcessCount": 7,
+      "WebView2Count": 6,
+      "PrivateMiB": 202.44,
+      "CpuPct": 0.0
+    },
+    {
+      "Seconds": 15.09,
+      "ProcessCount": 7,
+      "WebView2Count": 6,
+      "PrivateMiB": 201.32,
+      "CpuPct": 0.0
+    },
+    {
+      "Seconds": 20.09,
+      "ProcessCount": 7,
+      "WebView2Count": 6,
+      "PrivateMiB": 201.36,
+      "CpuPct": 0.0
+    },
+    {
+      "Seconds": 25.1,
+      "ProcessCount": 7,
+      "WebView2Count": 6,
+      "PrivateMiB": 201.88,
+      "CpuPct": 0.0
+    },
+    {
+      "Seconds": 30.11,
+      "ProcessCount": 7,
+      "WebView2Count": 6,
+      "PrivateMiB": 200.5,
+      "CpuPct": 0.0
+    }
+  ]
+}
